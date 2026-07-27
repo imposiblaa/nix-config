@@ -33,6 +33,10 @@
 
         "qt-qml.qmlls.customExePath" = "qmlls";
         "qt-qml.qmlls.useQmlImportPathEnvVar" = true;
+
+        "[qml]" = {
+          "editor.semanticHighlighting.enabled" = false;
+        };
       };
 
     };
