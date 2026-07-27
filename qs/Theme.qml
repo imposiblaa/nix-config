@@ -10,7 +10,7 @@ Singleton {
 
   property color text: "#e0def4"
   property color textSecondary: "#908caa"
-  property color accent: "#f6c177"
+  property color accent: "#9ccfd8"
   property color muted: "#6e6a86"
 
   property string font: "Bitter"
