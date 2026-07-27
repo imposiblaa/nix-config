@@ -140,6 +140,11 @@
     pkgs.htop
   ];
 
+  fonts.packages = [
+    (pkgs.google-fonts.override { fonts = [ "Bitter" ]; })
+  ];
+
+
   services.displayManager.ly.enable = true;
 
   services.udisks2.enable = true;
