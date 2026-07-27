@@ -77,7 +77,7 @@
           {
             stylix = {
               enable = true;
-              image = ./wallpaper1.png;
+              image = ./wallpaper2.png;
               base16Scheme = "${pkgs.base16-schemes}/share/themes/gruvbox-dark.yaml";
               imageScalingMode = "fill";
               opacity = {
