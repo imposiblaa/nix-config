@@ -13,5 +13,9 @@ Singleton {
   property color accent: "#9ccfd8"
   property color muted: "#6e6a86"
 
+  property color success: "#31748f"
+  property color error: "#f6c177"
+  property color critical: "#eb6f92"
+
   property string font: "Bitter"
 }

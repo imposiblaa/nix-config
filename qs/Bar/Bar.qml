@@ -1,8 +1,12 @@
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Services.UPower
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import qs
+
+import "Icons"
 
 Scope {
 
@@ -28,7 +32,7 @@ Scope {
       }
 
       implicitHeight: 40
-      color: Qt.alpha(Theme.bg0, 0.2)
+      color: Qt.alpha(Theme.bg0, 0.0)
 
 
       // Workspaces --------------------------------------------------------------------------------------------------
@@ -80,6 +84,39 @@ Scope {
         Clock {
           anchors.fill: parent
           id: clock
+        }
+      }
+
+
+      // Battery --------------------------------------------------------------------------------------------------------
+      Item {
+        id: batContainer
+        anchors.right: parent.right
+        anchors.rightMargin: 12 + (parent.height - this.implicitHeight) / 2
+        anchors.verticalCenter: parent.verticalCenter
+
+        implicitWidth: batIcon.implicitWidth
+        implicitHeight: batIcon.implicitHeight
+
+
+        BatteryIcon {
+          id: batIcon
+          anchors.centerIn: parent
+          anchors.fill: parent
+          implicitHeight: 20
+          implicitWidth: this.implicitHeight * (158.187 / 76.058)
+
+          readonly property var batColors: [
+            { max: 0.10, color: Theme.critical },
+            { max: 0.20, color: Theme.error },
+            { max: 0.95, color: Theme.text },
+            { max: 2.00, color: Theme.accent }
+          ]
+
+          level: UPower.displayDevice.percentage
+
+
+          innerColor: batColors.find(t => this.level < t.max).color
         }
       }
     }
