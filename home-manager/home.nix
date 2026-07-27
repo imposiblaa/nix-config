@@ -18,7 +18,6 @@
     # You can also split up your configuration and import pieces of it here:
     # ./nvim.nix
     ../modules/home-manager/hyprland
-    ../modules/home-manager/ags.nix
     ../modules/home-manager/freecad.nix
     ../modules/home-manager/vscode.nix
     ../modules/home-manager/qs.nix

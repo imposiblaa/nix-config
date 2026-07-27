@@ -78,7 +78,7 @@
             stylix = {
               enable = true;
               image = ./wallpaper2.png;
-              base16Scheme = "${pkgs.base16-schemes}/share/themes/gruvbox-dark.yaml";
+              base16Scheme = "${pkgs.base16-schemes}/share/themes/rose-pine.yaml";
               imageScalingMode = "fill";
               opacity = {
                 applications = 0.9;

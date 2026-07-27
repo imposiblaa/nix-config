@@ -111,7 +111,7 @@
       -- Autostart
       hl.on("hyprland.start", function()
         hl.exec_cmd("systemctl --user restart hyprpaper.service")
-        hl.exec_cmd("ags run --gtk4 ~/.config/ags/app.ts")
+        hl.exec_cmd("qs")
         hl.exec_cmd("hyprpaper")
         hl.exec_cmd("mako")
         hl.exec_cmd("hypridle")
