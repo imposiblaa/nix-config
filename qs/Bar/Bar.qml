@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Services.UPower
 import QtQuick
@@ -15,11 +16,8 @@ Scope {
 
     PanelWindow {
       id: panelRoot
+
       required property ShellScreen modelData
-
-      property real margin: 10
-
-      screen:modelData
 
       anchors {
         top: true
@@ -31,92 +29,158 @@ Scope {
         top: 12
       }
 
-      implicitHeight: 40
-      color: Qt.alpha(Theme.bg0, 0.0)
+      screen:modelData
 
+      WlrLayershell.layer: WlrLayer.Top
 
-      // Workspaces --------------------------------------------------------------------------------------------------
+      color: "transparent"
+
+      exclusiveZone: 40
+      implicitHeight: 400
+
+      mask: Region {
+        item: widgetContainer
+      }
+
       Item {
-        id: wsContainer
+        id: barRoot
 
-        property bool isMonFocused: Hyprland.monitorFor(panelRoot.screen).id === Hyprland.focusedMonitor.id
-        property real ws: isMonFocused ? Hyprland.focusedWorkspace.id : this.ws
-        property real localWs: ((ws - 1) % 6) + 1
+        anchors.top: parent.top
+        anchors.horizontalCenter: parent.horizontalCenter
 
-        anchors.left: parent.left
-        anchors.leftMargin: 12 + (parent.height - wsLayout.implicitHeight) / 2
-        anchors.verticalCenter: parent.verticalCenter
-        implicitWidth: wsLayout.implicitWidth
-        implicitHeight: wsLayout.implicitHeight
-        RowLayout {
-          anchors.fill: parent
-          id: wsLayout
-          anchors.centerIn: parent
-          spacing: 12
-          Repeater {
-            model: 6
-            Rectangle {
-              property bool isActive: true
-              property real dotRadius: (index + 1) === wsContainer.localWs ? 5 : 4
-              implicitHeight: dotRadius * 2
-              implicitWidth: dotRadius * 2
-              radius: dotRadius
-              color: Qt.alpha((index + 1) === wsContainer.localWs ? (wsContainer.isMonFocused ? Theme.accent : Theme.textSecondary) : Theme.muted, 0.7)
+        
+
+        width: parent.width
+
+        property real margin: 10
+
+
+
+        implicitHeight: 40
+
+        // Workspaces --------------------------------------------------------------------------------------------------
+        Item {
+          id: wsContainer
+
+          property bool isMonFocused: Hyprland.monitorFor(panelRoot.screen).id === Hyprland.focusedMonitor.id
+          property real ws: isMonFocused ? Hyprland.focusedWorkspace.id : this.ws
+          property real localWs: ((ws - 1) % 6) + 1
+
+          anchors.left: parent.left
+          anchors.leftMargin: 12 + (parent.height - wsLayout.implicitHeight) / 2
+          anchors.verticalCenter: parent.verticalCenter
+          implicitWidth: wsLayout.implicitWidth
+          implicitHeight: wsLayout.implicitHeight
+          RowLayout {
+            anchors.fill: parent
+            id: wsLayout
+            anchors.centerIn: parent
+            spacing: 12
+            Repeater {
+              model: 6
+              Rectangle {
+                property bool isActive: true
+                property real dotRadius: (index + 1) === wsContainer.localWs ? 5 : 4
+                implicitHeight: dotRadius * 2
+                implicitWidth: dotRadius * 2
+                radius: dotRadius
+                color: Qt.alpha((index + 1) === wsContainer.localWs ? (wsContainer.isMonFocused ? Theme.accent : Theme.textSecondary) : Theme.muted, 0.7)
+              }
             }
           }
         }
-      }
 
 
-      // Clock ----------------------------------------------------------------------------------------------------------
-      Rectangle {
-        anchors.centerIn: clockContainer;
-        implicitHeight: clockContainer.height
-        implicitWidth: clock.implicitWidth + (this.height)
-        radius: this.height / 2
-        color: Qt.alpha(Theme.bg0, 0.7);
-      }
-      Item {
-        id: clockContainer
-        anchors.centerIn: parent
-        implicitHeight: 40
-        implicitWidth: clock.implicitWidth
-        Clock {
-          anchors.fill: parent
-          id: clock
-        }
-      }
+        // Dynamic island ----------------------------------------------------------------------------------------------------------
+        Rectangle {
+          id: widgetContainer
+          anchors.top: parent.top
+          anchors.horizontalCenter: parent.horizontalCenter
 
+          implicitHeight: clockContainer.implicitHeight
+          implicitWidth: clock.implicitWidth + (this.height)
+          radius: this.height / 2
+          color: Qt.alpha(Theme.bg0, 0.9);
 
-      // Battery --------------------------------------------------------------------------------------------------------
-      Item {
-        id: batContainer
-        anchors.right: parent.right
-        anchors.rightMargin: 12 + (parent.height - this.implicitHeight) / 2
-        anchors.verticalCenter: parent.verticalCenter
+          state: "clock"
 
-        implicitWidth: batIcon.implicitWidth
-        implicitHeight: batIcon.implicitHeight
+          states: [
 
+            State {
+              name: "clock"
+              PropertyChanges {
+                clockContainer.visible: true
+                widgetContainer.implicitHeight: clockContainer.implicitHeight
+                widgetContainer.implicitWidth: clockContainer.implicitWidth + widgetContainer.height
+              }
+            },
 
-        BatteryIcon {
-          id: batIcon
-          anchors.centerIn: parent
-          anchors.fill: parent
-          implicitHeight: 20
-          implicitWidth: this.implicitHeight * (158.187 / 76.058)
-
-          readonly property var batColors: [
-            { max: 0.10, color: Theme.critical },
-            { max: 0.20, color: Theme.error },
-            { max: 0.95, color: Theme.text },
-            { max: 2.00, color: Theme.accent }
+            State {
+              name: "menu"
+              PropertyChanges {
+                menuContainer.visible: true
+                widgetContainer.implicitHeight: menuContainer.implicitHeight
+                widgetContainer.implicitWidth: menuContainer.implicitWidth + height
+                widgetContainer.radius: 20
+              }
+            }
           ]
+          Item {
+            id: clockContainer
+            anchors.centerIn: parent
+            implicitHeight: 40
+            implicitWidth: clock.implicitWidth
+            visible: false
+            Clock {
+              anchors.fill: parent
+              id: clock
+            }
+          }
+          Rectangle {
+            id: menuContainer
+            anchors.centerIn: parent
+            implicitHeight: 400
+            implicitWidth: 600
+            color: "transparent"
+            visible: false
+          }
+        }
 
-          level: UPower.displayDevice.percentage
+
+        // Battery --------------------------------------------------------------------------------------------------------
+        Item {
+          id: batContainer
+          anchors.right: parent.right
+          anchors.rightMargin: 12 + (parent.height - this.implicitHeight) / 2
+          anchors.verticalCenter: parent.verticalCenter
+
+          implicitWidth: batIcon.implicitWidth
+          implicitHeight: batIcon.implicitHeight
+          Text {
+            anchors.centerIn: parent
+            anchors.fill: parent
+          }
 
 
-          innerColor: batColors.find(t => this.level < t.max).color
+          BatteryIcon {
+            id: batIcon
+            anchors.centerIn: parent
+            anchors.fill: parent
+            implicitHeight: 15
+            implicitWidth: this.implicitHeight * (158.187 / 76.058)
+
+            readonly property var batColors: [
+              { max: 0.10, color: Theme.critical },
+              { max: 0.20, color: Theme.error },
+              { max: 2.0, color: Theme.text },
+            ]
+
+            level: UPower.displayDevice.percentage
+
+
+            innerColor: UPower.displayDevice.state === UPowerDeviceState.Charging ? Theme.accent : batColors.find(t => this.level < t.max).color
+            outerColor: Theme.textSecondary
+          }
         }
       }
     }
