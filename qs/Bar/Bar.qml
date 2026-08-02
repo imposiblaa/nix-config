@@ -79,6 +79,7 @@ Scope {
             Repeater {
               model: 6
               Rectangle {
+                required property real index
                 property bool isActive: true
                 property real dotRadius: (index + 1) === wsContainer.localWs ? 5 : 4
                 implicitHeight: dotRadius * 2
@@ -102,7 +103,7 @@ Scope {
           radius: this.height / 2
           color: Qt.alpha(Theme.bg0, 0.9);
 
-          state: "clock"
+          state: "clock" // Hyprland.monitorFor(panelRoot.screen).id === 1 ? "clock" : "menu"
 
           states: [
 
@@ -120,7 +121,7 @@ Scope {
               PropertyChanges {
                 menuContainer.visible: true
                 widgetContainer.implicitHeight: menuContainer.implicitHeight
-                widgetContainer.implicitWidth: menuContainer.implicitWidth + height
+                widgetContainer.implicitWidth: menuContainer.implicitWidth
                 widgetContainer.radius: 20
               }
             }
@@ -136,13 +137,17 @@ Scope {
               id: clock
             }
           }
-          Rectangle {
+
+          Item {
             id: menuContainer
-            anchors.centerIn: parent
-            implicitHeight: 400
-            implicitWidth: 600
-            color: "transparent"
+            anchors.top: parent.top
+            anchors.horizontalCenter: parent.horizontalCenter
+            implicitHeight: menu.implicitHeight
+            implicitWidth: menu.implicitWidth
             visible: false
+            Menu {
+              id: menu
+            }
           }
         }
 
