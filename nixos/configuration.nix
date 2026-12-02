@@ -98,7 +98,10 @@
   networking.networkmanager.enable = true; # Easiest to use and most distros use this by default.
 
   time.timeZone = "America/Los_Angeles";
-  time.hardwareClockInLocalTime = false;
+  # Dual-booting with Windows: Windows keeps the hardware clock (RTC) in local time, so make Linux do the same.
+  # Otherwise whichever OS booted last leaves the RTC in the wrong format for the other, shifting the clock by the UTC offset.
+  # (Alternative that leaves this at false: set HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation\RealTimeIsUniversal = 1 (DWORD) in Windows.)
+  time.hardwareClockInLocalTime = true;
 
   i18n.defaultLocale = "en_US.UTF-8";
 
