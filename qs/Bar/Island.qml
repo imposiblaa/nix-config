@@ -37,7 +37,7 @@ Rectangle {
 
   // Whichever twin isn't in use fades away
   opacity: overlay ? (handoff ? 1 : 0) : (handoff ? 0 : 1)
-  Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+  Behavior on opacity { NumberAnimation { duration: Theme.animFade; easing.type: Easing.OutCubic } }
 
   implicitHeight: Theme.pillHeight
   implicitWidth: clockPage.implicitWidth
@@ -49,7 +49,7 @@ Rectangle {
   // namespace and on that higher alpha, so the small pill is left alone).
   readonly property bool big: state !== "clock" && state !== "hidden" && state !== "track" && state !== "osd"
   property real bigness: big ? 1 : 0
-  Behavior on bigness { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+  Behavior on bigness { NumberAnimation { duration: Theme.animMorph; easing.type: Easing.OutCubic } }
   color: Qt.alpha(Qt.darker(Theme.bg0, 1 + 0.18 * bigness), 0.9 + 0.08 * bigness)
   border.width: 1
   border.color: Qt.alpha(Theme.muted, 0.38 * bigness)
@@ -141,15 +141,9 @@ Rectangle {
     }
   ]
 
-  // The morph: eased, so it stays smooth at any refresh rate (SpringAnimation steps at ~60Hz). It overshoots a touch when growing and just settles when shrinking.
-  Behavior on implicitWidth { NumberAnimation { duration: 420; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
-  Behavior on implicitHeight {
-    NumberAnimation {
-      duration: 380
-      easing.type: widgetContainer.expanded ? Easing.OutBack : Easing.OutQuint
-      easing.overshoot: 0.8
-    }
-  }
+  // The morph: eased, so it stays smooth at any refresh rate (SpringAnimation steps at ~60Hz). Quick ease-out, no bounce (timing in Theme.qml).
+  Behavior on implicitWidth { NumberAnimation { duration: Theme.animMorph; easing.type: Easing.OutCubic } }
+  Behavior on implicitHeight { NumberAnimation { duration: Theme.animMorph; easing.type: Easing.OutCubic } }
 
   // Click the pill to open the overview
   MouseArea {

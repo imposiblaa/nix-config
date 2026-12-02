@@ -15,7 +15,7 @@ Rectangle {
   implicitHeight: size
   radius: size / 2
   color: hovered ? Theme.bg2 : "transparent"
-  Behavior on color { ColorAnimation { duration: 120 } }
+  Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
   Text {
     anchors.centerIn: parent

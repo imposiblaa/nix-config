@@ -148,7 +148,7 @@ ColumnLayout {
           border.width: parent.isSelected ? 2 : 1
           border.color: parent.isSelected ? Theme.text : Qt.alpha(Theme.text, 0.2)
           scale: parent.isSelected ? 1.12 : 1
-          Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+          Behavior on scale { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
         }
         Text {
           anchors.bottom: parent.bottom
@@ -325,7 +325,7 @@ ColumnLayout {
           implicitHeight: 22
           radius: 11
           color: isSelected ? Theme.bg2 : "transparent"
-          Behavior on color { ColorAnimation { duration: 120 } }
+          Behavior on color { ColorAnimation { duration: Theme.animFast } }
           Text {
             id: chipText
             anchors.centerIn: parent
@@ -401,7 +401,7 @@ ColumnLayout {
       implicitHeight: 30
       radius: 15
       color: primary ? (actMouse.containsMouse ? Qt.lighter(Theme.accent, 1.1) : Theme.accent) : actMouse.containsMouse ? Theme.bg2 : "transparent"
-      Behavior on color { ColorAnimation { duration: 120 } }
+      Behavior on color { ColorAnimation { duration: Theme.animFast } }
       Text {
         id: actText
         anchors.centerIn: parent

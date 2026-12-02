@@ -38,7 +38,7 @@ RowLayout {
       radius: parent.radius
       width: parent.width * osd.level
       color: Osd.muted ? Theme.muted : Theme.accent
-      Behavior on width { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+      Behavior on width { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
     }
   }
 

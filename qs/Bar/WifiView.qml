@@ -94,7 +94,7 @@ ColumnLayout {
           implicitHeight: 38
           radius: 14
           color: rowMouse.containsMouse || item.prompting ? Theme.bg2 : "transparent"
-          Behavior on color { ColorAnimation { duration: 100 } }
+          Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
           RowLayout {
             anchors.fill: parent

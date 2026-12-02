@@ -20,7 +20,7 @@ ColumnLayout {
 
   // 0 = dots, 1 = numbers
   property real reveal: hover.hovered ? 1 : 0
-  Behavior on reveal { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+  Behavior on reveal { NumberAnimation { duration: Theme.animMorph; easing.type: Easing.OutCubic } }
 
   HoverHandler { id: hover }
 

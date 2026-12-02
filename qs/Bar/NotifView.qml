@@ -192,7 +192,7 @@ Item {
           implicitHeight: 28
           radius: 14
           color: actionMouse.containsMouse ? Theme.bg2 : Qt.alpha(Theme.bg2, 0.6)
-          Behavior on color { ColorAnimation { duration: 120 } }
+          Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
           Text {
             anchors.centerIn: parent

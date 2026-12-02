@@ -28,6 +28,6 @@ ClippingRectangle {
     sourceSize.height: art.height * 2
     asynchronous: true
     opacity: status === Image.Ready ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: 200 } }
+    Behavior on opacity { NumberAnimation { duration: Theme.animFade } }
   }
 }

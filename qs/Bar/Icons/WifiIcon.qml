@@ -30,7 +30,7 @@ Item {
         height: icRoot.height * (0.35 + 0.65 * (index + 1) / icRoot.bars)
         radius: width / 2
         color: index < icRoot.lit ? Qt.alpha(icRoot.litColor, 0.7) : Qt.alpha(icRoot.dimColor, 0.28)
-        Behavior on color { ColorAnimation { duration: 200 } }
+        Behavior on color { ColorAnimation { duration: Theme.animFade } }
       }
     }
   }

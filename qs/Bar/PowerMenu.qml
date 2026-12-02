@@ -85,7 +85,7 @@ ColumnLayout {
         radius: 23
         readonly property bool isSelected: root.selected === index
         color: isArmed ? Theme.critical : isSelected ? Theme.bg2 : Qt.alpha(Theme.bg2, 0.5)
-        Behavior on color { ColorAnimation { duration: 150 } }
+        Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
         Text {
           anchors.centerIn: parent

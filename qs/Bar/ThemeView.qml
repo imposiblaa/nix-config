@@ -127,7 +127,7 @@ ColumnLayout {
       anchors.fill: parent
       radius: 14
       color: banner.theme?.colors.bg0 ?? Theme.bg2
-      Behavior on color { ColorAnimation { duration: 200 } }
+      Behavior on color { ColorAnimation { duration: Theme.animFade } }
     }
 
     RoundedImage {
@@ -137,7 +137,7 @@ ColumnLayout {
       visible: banner.theme?.wallpaper != null
       source: banner.theme?.wallpaper ? "file://" + banner.theme.wallpaper : ""
       opacity: ready ? 1 : 0
-      Behavior on opacity { NumberAnimation { duration: 220 } }
+      Behavior on opacity { NumberAnimation { duration: Theme.animFade } }
     }
 
     // palette dots on a pill of the theme's own base color, so they read on any wallpaper
@@ -151,7 +151,7 @@ ColumnLayout {
       color: Qt.alpha(banner.theme?.colors.bg0 ?? Theme.bg0, 0.82)
       border.width: 1
       border.color: Qt.alpha(banner.theme?.colors.text ?? Theme.text, 0.12)
-      Behavior on color { ColorAnimation { duration: 200 } }
+      Behavior on color { ColorAnimation { duration: Theme.animFade } }
 
     Row {
       id: bannerDots
@@ -198,7 +198,7 @@ ColumnLayout {
       height: 40
       radius: 14
       color: isSelected ? Theme.bg2 : "transparent"
-      Behavior on color { ColorAnimation { duration: 100 } }
+      Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
       RowLayout {
         anchors.fill: parent

@@ -122,7 +122,7 @@ ColumnLayout {
         implicitHeight: 40
         radius: 14
         color: isSelected ? Theme.bg2 : "transparent"
-        Behavior on color { ColorAnimation { duration: 100 } }
+        Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
         RowLayout {
           anchors.fill: parent

@@ -26,7 +26,7 @@ RowLayout {
     font.pixelSize: 12; 
     // red while a critical notification is waiting
     color: Notifs.criticalPending ? Theme.critical : Theme.muted;
-    Behavior on color { ColorAnimation { duration: 250 } }
+    Behavior on color { ColorAnimation { duration: Theme.animFade } }
   }
 
   Text {

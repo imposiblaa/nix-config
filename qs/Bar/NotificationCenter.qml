@@ -58,7 +58,7 @@ ColumnLayout {
       implicitHeight: 26
       radius: 13
       color: clearMouse.containsMouse ? Theme.bg2 : "transparent"
-      Behavior on color { ColorAnimation { duration: 120 } }
+      Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
       Text {
         id: clearText
@@ -139,7 +139,7 @@ ColumnLayout {
               implicitHeight: rowLayout.implicitHeight + 16
               radius: 14
               color: rowMouse.containsMouse ? Theme.bg2 : "transparent"
-              Behavior on color { ColorAnimation { duration: 100 } }
+              Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
               // critical ones carry a red edge
               Rectangle {
@@ -209,7 +209,7 @@ ColumnLayout {
                   font.pixelSize: 14
                   color: closeMouse.containsMouse ? Theme.text : Theme.muted
                   opacity: rowMouse.containsMouse ? 1 : 0
-                  Behavior on opacity { NumberAnimation { duration: 120 } }
+                  Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
 
                   MouseArea {
                     id: closeMouse

@@ -24,7 +24,7 @@ RowLayout {
     opacity: enabled ? 1 : 0.4
     color: primary ? (btnMouse.containsMouse ? Qt.lighter(Theme.bg2, 1.3) : Theme.bg2)
                    : (btnMouse.containsMouse ? Theme.bg2 : "transparent")
-    Behavior on color { ColorAnimation { duration: 120 } }
+    Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
     Text {
       anchors.centerIn: parent
