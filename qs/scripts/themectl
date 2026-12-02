@@ -1,0 +1,212 @@
+#!/usr/bin/env bash
+# themectl: resolves themes and pushes them to the apps that can switch live.
+# The island (Services/Themes.qml) calls this; it's also fine to run by hand.
+#
+#   themectl list          every theme, resolved, as a json array (generates missing wallpaper palettes)
+#   themectl list-fast     same, but skips wallpaper themes that still need generating
+#   themectl show <id>     one resolved theme
+#   themectl apply <id>    resolve, remember it, push to kitty / hyprland / gtk / wallpaper, print it
+#   themectl current       resolved current theme (falls back to the default one)
+#   themectl externals     push the current theme to the other apps again (the shell does this on startup)
+#
+# Theme files live in $QS_THEMES_DIR (shipped, default: ../themes next to this script) and
+# $XDG_CONFIG_HOME/quickshell-themes (yours, wins on a name clash). See themes/README.md for the format.
+# State and cached palettes go in $XDG_STATE_HOME/quickshell/theme.
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+shipped="${QS_THEMES_DIR:-$here/../themes}"
+user="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell-themes"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/theme"
+default_id="rose-pine"
+mkdir -p "$state/cache"
+
+# ---- colour helpers (jq) -------------------------------------------------------------------------------------------
+read -r -d '' JQ_LIB <<'JQ' || true
+def hex2n: ascii_downcase | explode | map(if . >= 97 then . - 87 else . - 48 end) | reduce .[] as $d (0; . * 16 + $d);
+def rgb: ltrimstr("#") | [ .[0:2], .[2:4], .[4:6] ] | map(hex2n);
+def h2: (. | round | if . < 0 then 0 elif . > 255 then 255 else . end) as $n
+        | ("0123456789abcdef" | .[($n / 16 | floor):($n / 16 | floor) + 1]) + ("0123456789abcdef" | .[($n % 16):($n % 16) + 1]);
+def tohex: "#" + (map(h2) | join(""));
+# mix a with b, t = how much of b (0..1)
+def mix($a; $b; $t): [($a | rgb), ($b | rgb)] | transpose | map(.[0] * (1 - $t) + .[1] * $t) | tohex;
+JQ
+
+# ---- locating themes -----------------------------------------------------------------------------------------------
+theme_file() { # id -> path
+  local id="$1" f
+  for d in "$user" "$shipped"; do
+    f="$d/$id.json"; [ -f "$f" ] && { echo "$f"; return 0; }
+  done
+  return 1
+}
+
+all_ids() {
+  { for d in "$shipped" "$user"; do [ -d "$d" ] && ls "$d" 2>/dev/null | sed -n 's/\.json$//p'; done; } | sort -u
+}
+
+expand_path() { # ~ and relative-to-theme paths
+  local p="$1" dir="$2"
+  case "$p" in
+    "~/"*) echo "$HOME/${p#\~/}" ;;
+    /*) echo "$p" ;;
+    *) echo "$dir/$p" ;;
+  esac
+}
+
+# ---- palette generation (cached) -----------------------------------------------------------------------------------
+# prints a colors object {bg0,bg1,bg2,text,textSecondary,accent,muted,success,error,critical[,ansi]}
+generate() { # id file
+  local id="$1" file="$2" dir tool image mode scheme prefer key cache
+  dir="$(dirname "$file")"
+  tool="$(jq -r '.generate.tool // "matugen"' "$file")"
+  mode="$(jq -r '.mode // .generate.mode // "dark"' "$file")"
+  scheme="$(jq -r '.generate.scheme // "scheme-tonal-spot"' "$file")"
+  prefer="$(jq -r '.generate.prefer // "saturation"' "$file")"
+  image="$(expand_path "$(jq -r '.generate.image' "$file")" "$dir")"
+  [ -f "$image" ] || { echo "themectl: wallpaper not found: $image" >&2; return 1; }
+
+  key="$(printf '%s|%s|%s|%s|%s|%s|%s' "$image" "$(stat -c '%s-%Y' "$image")" "$tool" "$mode" "$scheme" "$prefer" "v1" | sha1sum | cut -c1-10)"
+  cache="$state/cache/$id-$key.json"
+  if [ ! -f "$cache" ]; then
+    # list-fast: don't make anyone wait for a generator
+    [ -z "${THEMECTL_NOGEN:-}" ] || return 1
+    case "$tool" in
+      matugen)
+        matugen image "$image" --json hex --dry-run -m "$mode" --type "$scheme" --prefer "$prefer" 2>/dev/null \
+          | jq --arg m "$mode" "$JQ_LIB"'
+              .colors as $c | ($c | map_values(.[$m].color)) as $p |
+              { bg0: $p.background, bg1: $p.surface_container_low, bg2: $p.surface_container_high,
+                text: $p.on_surface, textSecondary: $p.on_surface_variant,
+                accent: $p.primary, muted: $p.outline,
+                success: $p.secondary, error: $p.tertiary, critical: $p.error }' > "$cache.tmp"
+        ;;
+      wallust)
+        local cfg="$state/wallust.toml"
+        [ -f "$cfg" ] || printf 'backend = "kmeans"\ncolor_space = "lch"\nthreshold = 20\ncheck_contrast = true\n' > "$cfg"
+        wallust run -C "$cfg" -s -T -q --no-hooks -n --print-scheme "$image" 2>/dev/null \
+          | jq -R -s --arg m "$mode" "$JQ_LIB"'
+              split("\n") | map(select(length > 0) | ascii_downcase) as $a |
+              ($a[0]) as $bg | ($a[15]) as $fg |
+              { bg0: $bg,
+                bg1: mix($bg; $fg; 0.06), bg2: mix($bg; $fg; 0.13),
+                text: $fg, textSecondary: mix($bg; $fg; 0.65),
+                accent: ([$a[1:7][] | {c: ., s: (rgb | (max - min))}] | max_by(.s).c),
+                muted: mix($bg; $fg; 0.4),
+                # wallust has no semantic reds and yellows, so lean its slots toward the usual hues to keep warnings readable
+                success: mix($a[2]; "#9ece6a"; 0.45), error: mix($a[3]; "#f6c177"; 0.55), critical: mix($a[1]; "#f7768e"; 0.65),
+                ansi: $a }' > "$cache.tmp"
+        ;;
+      *) echo "themectl: unknown generator: $tool" >&2; return 1 ;;
+    esac
+    mv "$cache.tmp" "$cache"
+    # keep only the newest cache per theme
+    find "$state/cache" -name "$id-*.json" ! -name "$(basename "$cache")" -delete 2>/dev/null || true
+  fi
+  cat "$cache"
+}
+
+# ---- resolving -----------------------------------------------------------------------------------------------------
+resolve() { # id -> {id,name,mode,source,wallpaper,colors}
+  local id="$1" file dir colors wall
+  file="$(theme_file "$id")" || { echo "themectl: no theme called '$id'" >&2; return 1; }
+  dir="$(dirname "$file")"
+  if jq -e '.generate' "$file" >/dev/null; then
+    colors="$(generate "$id" "$file")"
+    wall="$(expand_path "$(jq -r '.generate.image' "$file")" "$dir")"
+    jq -n --arg id "$id" --slurpfile t "$file" --argjson c "$colors" --arg wall "$wall" \
+      '{ id: $id, name: ($t[0].name // $id), mode: ($t[0].mode // $t[0].generate.mode // "dark"), source: "generated",
+         generator: ($t[0].generate.tool // "matugen"),
+         wallpaper: (if ($t[0].generate.setWallpaper // true) then $wall else null end), colors: $c }'
+  else
+    jq --arg id "$id" --arg dir "$dir" \
+      '{ id: $id, name: (.name // $id), mode: (.mode // "dark"), source: "manual",
+         wallpaper: (if .wallpaper then (if (.wallpaper | startswith("/")) then .wallpaper elif (.wallpaper | startswith("~/")) then (env.HOME + "/" + (.wallpaper | ltrimstr("~/"))) else ($dir + "/" + .wallpaper) end) else null end),
+         colors: .colors }' "$file"
+  fi
+}
+
+# ---- pushing to other apps -----------------------------------------------------------------------------------------
+rgba() { echo "rgba(${1#\#}ff)"; }
+
+push_kitty() { # resolved-json
+  local t="$1" out="$state/kitty.conf"
+  jq -r "$JQ_LIB"'
+    .colors as $c |
+    ( $c.ansi // [ $c.bg2, $c.critical, $c.success, $c.error, $c.accent,
+                   mix($c.accent; $c.critical; 0.5), mix($c.accent; $c.success; 0.5), $c.textSecondary,
+                   $c.muted, $c.critical, $c.success, $c.error, $c.accent,
+                   mix($c.accent; $c.critical; 0.5), mix($c.accent; $c.success; 0.5), $c.text ] ) as $a |
+    "background \($c.bg0)", "foreground \($c.text)", "cursor \($c.accent)", "cursor_text_color \($c.bg0)",
+    "selection_background \($c.bg2)", "selection_foreground \($c.text)",
+    "url_color \($c.accent)", "active_border_color \($c.accent)", "inactive_border_color \($c.bg2)",
+    ( range(0; 16) as $i | "color\($i) \($a[$i])" )' <<<"$t" > "$out"
+  # every running kitty with a remote control socket (see the kitty settings in hyprland/services.nix)
+  command -v kitty >/dev/null || return 0
+  local s
+  for s in /tmp/kitty-*; do
+    [ -S "$s" ] || continue
+    kitty @ --to "unix:$s" set-colors --all --configured "$out" >/dev/null 2>&1 || true
+  done
+}
+
+push_hyprland() {
+  local t="$1" active inactive
+  command -v hyprctl >/dev/null || return 0
+  active="$(rgba "$(jq -r '.colors.accent' <<<"$t")")"
+  inactive="$(rgba "$(jq -r '.colors.bg2' <<<"$t")")"
+  # hyprland 0.56 with a lua config: config is changed with `eval`
+  hyprctl eval "hl.config({ general = { col = { active_border = '$active', inactive_border = '$inactive' } } })" >/dev/null 2>&1 || true
+}
+
+push_gtk() {
+  local mode; mode="$(jq -r '.mode' <<<"$1")"
+  command -v gsettings >/dev/null || return 0
+  gsettings set org.gnome.desktop.interface color-scheme "$([ "$mode" = light ] && echo prefer-light || echo prefer-dark)" 2>/dev/null || true
+}
+
+push_wallpaper() {
+  local w; w="$(jq -r '.wallpaper // empty' <<<"$1")"
+  [ -n "$w" ] && [ -f "$w" ] || return 0
+  command -v hyprctl >/dev/null || return 0
+  hyprctl hyprpaper wallpaper ",$w,cover" >/dev/null 2>&1 || true
+}
+
+push_all() {
+  local t="$1"
+  push_kitty "$t"; push_hyprland "$t"; push_gtk "$t"; push_wallpaper "$t"
+}
+
+current_id() { [ -f "$state/current" ] && cat "$state/current" || echo "$default_id"; }
+
+case "${1:-}" in
+  list)
+    first=1
+    printf '['
+    for id in $(all_ids); do
+      r="$(resolve "$id" 2>/dev/null)" || continue
+      [ $first = 1 ] || printf ','
+      first=0
+      printf '%s' "$(jq -c . <<<"$r")"
+    done
+    printf ']\n'
+    ;;
+  list-fast) THEMECTL_NOGEN=1 "$0" list ;; # same as list, minus wallpaper themes that haven't been generated yet
+  show) resolve "${2:?theme id}" | jq -c . ;;
+  apply)
+    id="${2:?theme id}"
+    t="$(resolve "$id")"
+    echo "$id" > "$state/current"
+    push_all "$t"
+    jq -c . <<<"$t"
+    ;;
+  current)
+    id="$(current_id)"
+    resolve "$id" 2>/dev/null | jq -c . || resolve "$default_id" | jq -c .
+    ;;
+  externals)
+    t="$(resolve "$(current_id)" 2>/dev/null || resolve "$default_id")"
+    push_all "$t"
+    ;;
+  *) sed -n '2,12p' "$0"; exit 1 ;;
+esac

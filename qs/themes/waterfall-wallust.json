@@ -1,0 +1,4 @@
+{
+  "name": "Waterfall (wallust)",
+  "generate": { "from": "wallpaper", "image": "~/.config/quickshell/wallpapers/wallpaper.png", "tool": "wallust", "mode": "dark" }
+}

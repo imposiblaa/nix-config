@@ -125,6 +125,7 @@
       hl.bind(mod .. " + Space",  hl.dsp.exec_cmd("qs ipc call island overview"))
       hl.bind(mod .. " + X",      hl.dsp.exec_cmd("qs ipc call island power"))
       hl.bind(mod .. " + N",      hl.dsp.exec_cmd("qs ipc call island center"))
+      hl.bind(mod .. " + T",      hl.dsp.exec_cmd("qs ipc call island themes"))
       hl.bind(mod .. " + E",      hl.dsp.exec_cmd("kitty -e yazi"))
       hl.bind(mod .. " + B",      hl.dsp.exec_cmd("brave"))
       hl.bind(mod .. " + Escape", hl.dsp.exec_cmd("hyprlock"))

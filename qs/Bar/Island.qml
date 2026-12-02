@@ -92,6 +92,13 @@ Rectangle {
       }
     },
     State {
+      name: "themes"
+      PropertyChanges {
+        widgetContainer.implicitHeight: themesPage.implicitHeight
+        widgetContainer.implicitWidth: themesPage.implicitWidth
+      }
+    },
+    State {
       name: "center"
       PropertyChanges {
         widgetContainer.implicitHeight: centerPage.implicitHeight
@@ -156,7 +163,7 @@ Rectangle {
 
   // Escape closes whatever is expanded
   Item {
-    focus: widgetContainer.expanded && widgetContainer.state !== "launcher" && widgetContainer.state !== "power"
+    focus: widgetContainer.expanded && widgetContainer.state !== "launcher" && widgetContainer.state !== "power" && widgetContainer.state !== "themes"
     Keys.onEscapePressed: IslandState.close()
   }
 
@@ -254,6 +261,20 @@ Rectangle {
       id: power
       anchors.fill: parent
       active: powerPage.shown
+      onDone: IslandState.close()
+    }
+  }
+
+  // Themes --------------------------------------------------------------------------------------------------------------
+  IslandPage {
+    id: themesPage
+    shown: widgetContainer.state === "themes"
+    implicitHeight: themeView.implicitHeight
+    implicitWidth: 360
+    ThemeView {
+      id: themeView
+      anchors.fill: parent
+      active: themesPage.shown
       onDone: IslandState.close()
     }
   }

@@ -1,5 +1,14 @@
 {pkgs, ...}: {
-  programs.kitty.enable = true;
+  programs.kitty = {
+    enable = true;
+    settings = {
+      # lets the theme switcher recolor running terminals (qs/scripts/themectl)
+      allow_remote_control = "socket-only";
+      listen_on = "unix:/tmp/kitty-{kitty_pid}";
+    };
+    # new terminals start in the last chosen theme, this overrides the Stylix colors above it
+    extraConfig = "include ~/.local/state/quickshell/theme/kitty.conf";
+  };
   programs.wofi.enable = true;
   services.hyprpaper.enable = true;
   services.hyprpolkitagent.enable = true;

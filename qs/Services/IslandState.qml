@@ -10,7 +10,7 @@ import Quickshell.Hyprland
 Singleton {
   id: root
 
-  property string view: ""   // "" | "overview" | "launcher" | "power" | "wifi" | "bluetooth" | "center"
+  property string view: ""   // "" | "overview" | "launcher" | "power" | "wifi" | "bluetooth" | "center" | "themes"
   property string screen: "" // screen name the view is open on
 
   function open(v, screenName) {
@@ -43,6 +43,7 @@ Singleton {
     function overview(): void { root.toggle("overview") }
     function launcher(): void { root.toggle("launcher") }
     function power(): void { root.toggle("power") }
+    function themes(): void { root.toggle("themes") }
     function center(): void { root.toggle("center") }
     function wifi(): void { root.toggle("wifi") }
     function bluetooth(): void { root.toggle("bluetooth") }

@@ -1,0 +1,4 @@
+{
+  "name": "Waterfall",
+  "generate": { "from": "wallpaper", "image": "~/.config/quickshell/wallpapers/wallpaper.png", "tool": "matugen", "mode": "dark", "scheme": "scheme-tonal-spot" }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Catppuccin Mocha",
+  "mode": "dark",
+  "colors": {
+    "bg0": "#1e1e2e", "bg1": "#181825", "bg2": "#313244",
+    "text": "#cdd6f4", "textSecondary": "#a6adc8", "muted": "#6c7086",
+    "accent": "#cba6f7", "success": "#a6e3a1", "error": "#f9e2af", "critical": "#f38ba8"
+  }
+}

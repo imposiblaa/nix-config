@@ -1,0 +1,9 @@
+{
+  "name": "Rosé Pine Dawn",
+  "mode": "light",
+  "colors": {
+    "bg0": "#faf4ed", "bg1": "#fffaf3", "bg2": "#f2e9e1",
+    "text": "#575279", "textSecondary": "#797593", "muted": "#9893a5",
+    "accent": "#56949f", "success": "#286983", "error": "#ea9d34", "critical": "#b4637a"
+  }
+}
