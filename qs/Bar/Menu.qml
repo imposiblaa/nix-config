@@ -3,19 +3,26 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import qs
+import qs.Services
 
+// Overview: the island's "everything" state
 ColumnLayout {
+  id: menuRoot
   property string date: clock.date
-  anchors.fill: parent
-  
+
+  signal openView(string view)
+
+  spacing: 16
+
   RowLayout {
+    Layout.fillWidth: true
 
     Item {
       id: clockContainer
       implicitWidth: timeText.implicitWidth
-      implicitHeight: timeText.implicitHeight
+      implicitHeight: timeText.implicitHeight + dateText.implicitHeight
 
-      Layout.alignment: Qt.AlignLeft
+      Layout.alignment: Qt.AlignLeft | Qt.AlignTop
       Layout.leftMargin: 24
       Layout.topMargin: 12
       Text {
@@ -40,13 +47,39 @@ ColumnLayout {
       }
     }
 
+    Item { Layout.fillWidth: true }
 
+    MonthDots {
+      Layout.alignment: Qt.AlignTop
+      Layout.rightMargin: 24
+      Layout.topMargin: 18
+    }
   }
 
-  Rectangle {
-    implicitHeight: 40
-    implicitWidth: 400
-    color: "transparent"
+  MediaCard {
+    visible: Media.player !== null
+    Layout.fillWidth: true
+    Layout.leftMargin: 20
+    Layout.rightMargin: 20
+  }
+
+  RowLayout {
+    Layout.fillWidth: true
+    Layout.leftMargin: 20
+    Layout.rightMargin: 16
+    Layout.bottomMargin: 14
+    spacing: 4
+
+    Item { Layout.fillWidth: true }
+
+    IconButton {
+      icon: "\u{F0349}" // 󰍉
+      onClicked: menuRoot.openView("launcher")
+    }
+    IconButton {
+      icon: "\u{F0425}" // 󰐥
+      onClicked: menuRoot.openView("power")
+    }
   }
 
   SystemClock {

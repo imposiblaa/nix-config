@@ -6,6 +6,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
 import qs
+import qs.Services
 
 import "Icons"
 
@@ -32,6 +33,14 @@ Scope {
       screen:modelData
 
       WlrLayershell.layer: WlrLayer.Top
+      // the island needs the keyboard while it's open (launcher, escape); clicking anywhere else closes it
+      WlrLayershell.keyboardFocus: widgetContainer.expanded ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+      HyprlandFocusGrab {
+        windows: [panelRoot]
+        active: widgetContainer.expanded
+        onCleared: IslandState.close()
+      }
 
       color: "transparent"
 
@@ -93,62 +102,11 @@ Scope {
 
 
         // Dynamic island ----------------------------------------------------------------------------------------------------------
-        Rectangle {
+        Island {
           id: widgetContainer
+          screen: panelRoot.screen
           anchors.top: parent.top
           anchors.horizontalCenter: parent.horizontalCenter
-
-          implicitHeight: clockContainer.implicitHeight
-          implicitWidth: clock.implicitWidth + (this.height)
-          radius: this.height / 2
-          color: Qt.alpha(Theme.bg0, 0.9);
-
-          state: "clock" // Hyprland.monitorFor(panelRoot.screen).id === 1 ? "clock" : "menu"
-
-          states: [
-
-            State {
-              name: "clock"
-              PropertyChanges {
-                clockContainer.visible: true
-                widgetContainer.implicitHeight: clockContainer.implicitHeight
-                widgetContainer.implicitWidth: clockContainer.implicitWidth + widgetContainer.height
-              }
-            },
-
-            State {
-              name: "menu"
-              PropertyChanges {
-                menuContainer.visible: true
-                widgetContainer.implicitHeight: menuContainer.implicitHeight
-                widgetContainer.implicitWidth: menuContainer.implicitWidth
-                widgetContainer.radius: 20
-              }
-            }
-          ]
-          Item {
-            id: clockContainer
-            anchors.centerIn: parent
-            implicitHeight: 40
-            implicitWidth: clock.implicitWidth
-            visible: false
-            Clock {
-              anchors.fill: parent
-              id: clock
-            }
-          }
-
-          Item {
-            id: menuContainer
-            anchors.top: parent.top
-            anchors.horizontalCenter: parent.horizontalCenter
-            implicitHeight: menu.implicitHeight
-            implicitWidth: menu.implicitWidth
-            visible: false
-            Menu {
-              id: menu
-            }
-          }
         }
 
 
