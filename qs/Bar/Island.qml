@@ -92,6 +92,13 @@ Rectangle {
       }
     },
     State {
+      name: "center"
+      PropertyChanges {
+        widgetContainer.implicitHeight: centerPage.implicitHeight
+        widgetContainer.implicitWidth: centerPage.implicitWidth
+      }
+    },
+    State {
       name: "wifi"
       PropertyChanges {
         widgetContainer.implicitHeight: wifiPage.implicitHeight
@@ -248,6 +255,19 @@ Rectangle {
       anchors.fill: parent
       active: powerPage.shown
       onDone: IslandState.close()
+    }
+  }
+
+  // Notification center -------------------------------------------------------------------------------------------------
+  IslandPage {
+    id: centerPage
+    shown: widgetContainer.state === "center"
+    implicitHeight: center.implicitHeight
+    implicitWidth: 400
+    NotificationCenter {
+      id: center
+      anchors.fill: parent
+      active: centerPage.shown
     }
   }
 

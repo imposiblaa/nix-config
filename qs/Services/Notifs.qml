@@ -9,6 +9,10 @@ Singleton {
   id: root
 
   property var queue: []
+  // Everything that came in, newest first, for the notification center. Plain records, so they outlive the popup.
+  property var history: []
+  readonly property int historyLimit: 100
+
   // Critical notifications that have been tucked into the clock's dot
   property var collapsed: []
 
@@ -35,6 +39,33 @@ Singleton {
     collapsed = [];
   }
 
+  function removeHistory(id) {
+    history = history.filter(h => h.id !== id);
+  }
+
+  function clearHistory() {
+    history = [];
+  }
+
+  property int nextId: 1
+
+  function record(n) {
+    const rec = {
+      id: nextId++,
+      appName: n.appName !== "" ? n.appName : "Other",
+      summary: n.summary,
+      body: n.body,
+      critical: n.urgency === NotificationUrgency.Critical,
+      image: n.image !== "" ? n.image : n.appIcon,
+      time: Date.now()
+    };
+    history = [rec, ...history].slice(0, historyLimit);
+    // apps can replace a notification in place (progress, now playing): keep the record current
+    const update = () => { history = history.map(h => h.id === rec.id ? Object.assign({}, h, { summary: n.summary, body: n.body }) : h); };
+    n.summaryChanged.connect(update);
+    n.bodyChanged.connect(update);
+  }
+
   function clear() {
     for (const n of queue) n.dismiss();
     queue = [];
@@ -56,6 +87,7 @@ Singleton {
 
     onNotification: n => {
       n.tracked = true;
+      root.record(n);
       n.closed.connect(() => root.remove(n));
       root.queue = [...root.queue, n];
     }
