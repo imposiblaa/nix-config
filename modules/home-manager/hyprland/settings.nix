@@ -108,11 +108,15 @@
       hl.animation({ leaf = "workspaces",       enabled = true, speed = 6,   bezier = "overshot",  style = "slide" })
       hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 6,   bezier = "overshot",  style = "slidevert" })
 
+      -- Blur behind the expanded island. Matches the island layers by namespace; ignore_alpha 0.95 means only the opaque (expanded)
+      -- island is blurred, the small translucent pill is left as is. Needs decoration.blur, which is on.
+      hl.layer_rule({ name = "island-blur", match = { namespace = "^island" }, blur = true, ignore_alpha = 0.95 })
+
       -- Autostart
       hl.on("hyprland.start", function()
         hl.exec_cmd("systemctl --user restart hyprpaper.service")
         -- quickshell runs as a user service (modules/home-manager/qs.nix): give it this session's environment, then (re)start it
-        hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP XDG_SESSION_TYPE PATH && systemctl --user restart quickshell.service")
+        hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP XDG_SESSION_TYPE && systemctl --user restart quickshell.service")
         hl.exec_cmd("hyprpaper")
         hl.exec_cmd("hypridle")
         hl.exec_cmd("nm-applet --indicator")
@@ -169,12 +173,12 @@
       hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"),        { locked = true })
       hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"),    { locked = true })
 
-      -- Volume and brightness (repeating). The island shows the OSD: volume is picked up from pipewire, brightness goes through its ipc.
+      -- Volume and brightness (repeating). The island shows the OSD: volume is picked up from pipewire, brightness is set by brightnessctl from the session (logind needs that) and then reported to the island.
       hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { repeating = true, locked = true })
       hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { repeating = true, locked = true })
       hl.bind("XF86AudioMute",         hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true })
-      hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("qs ipc call brightness up"),                      { repeating = true, locked = true })
-      hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("qs ipc call brightness down"),                    { repeating = true, locked = true })
+      hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("brightnessctl set 5%+ && qs ipc call brightness poke"),                      { repeating = true, locked = true })
+      hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 5%- && qs ipc call brightness poke"),                    { repeating = true, locked = true })
 
       -- Resize (repeating)
       hl.bind(mod .. " + ALT + H", hl.dsp.window.resize({ x = -30, y = 0,   relative = true }), { repeating = true })

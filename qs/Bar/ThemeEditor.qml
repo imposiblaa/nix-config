@@ -39,7 +39,7 @@ ColumnLayout {
   ]
   readonly property string wallpaper: theme?.wallpaper ?? Themes.themes.find(t => t.id === Themes.current)?.wallpaper ?? ""
   readonly property var suggestionRows: Themes.suggestions[wallpaper + "|" + method] ?? []
-  onMethodChanged: if (wallpaper !== "") Themes.suggest(wallpaper, method)
+  onMethodChanged: if (wallpaper !== "") { Themes.suggestError = ""; Themes.suggest(wallpaper, method); }
 
   function begin(t) {
     theme = t;
@@ -371,10 +371,14 @@ ColumnLayout {
       }
       Text {
         visible: root.suggestionRows.length === 0
-        text: "Generating…"
+        width: 400
+        wrapMode: Text.Wrap
+        maximumLineCount: 4
+        elide: Text.ElideRight
+        text: Themes.suggestError !== "" ? Themes.suggestError : "Generating…"
         font.family: Theme.font
         font.pixelSize: 11
-        color: Theme.muted
+        color: Themes.suggestError !== "" ? Theme.critical : Theme.muted
       }
     }
   }

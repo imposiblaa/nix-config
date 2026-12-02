@@ -26,20 +26,33 @@ Rectangle {
        : Media.peeking ? "track"
        : ""
 
+  // The overlay twin only takes over while a fullscreen window covers the Top layer; otherwise the main island morphs itself.
+  readonly property bool handoff: passing !== "" && HyprState.fullscreen
+
   // Expanded views win, then passing ones, then the clock. The overlay twin rests as an invisible clock-sized pill.
-  state: overlay ? (passing !== "" ? passing : "hidden")
+  state: overlay ? (handoff ? passing : "hidden")
        : expanded ? IslandState.view
+       : passing !== "" && !HyprState.fullscreen ? passing
        : "clock"
 
   // Whichever twin isn't in use fades away
-  opacity: overlay ? (passing !== "" ? 1 : 0) : (passing !== "" ? 0 : 1)
+  opacity: overlay ? (handoff ? 1 : 0) : (handoff ? 0 : 1)
   Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
   implicitHeight: Theme.pillHeight
   implicitWidth: clockPage.implicitWidth
   radius: Math.min(this.height / 2, Theme.cardRadius)
-  color: Qt.alpha(Theme.bg0, 0.9);
   clip: true
+
+  // Beyond the small pill (notifications, overview, launcher...) the island turns more opaque and darker with a thin border,
+  // so it stands apart from whatever is behind it. Hyprland blurs behind it (layer rule in hyprland/settings.nix, matched on the
+  // namespace and on that higher alpha, so the small pill is left alone).
+  readonly property bool big: state !== "clock" && state !== "hidden" && state !== "track" && state !== "osd"
+  property real bigness: big ? 1 : 0
+  Behavior on bigness { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+  color: Qt.alpha(Qt.darker(Theme.bg0, 1 + 0.18 * bigness), 0.9 + 0.08 * bigness)
+  border.width: 1
+  border.color: Qt.alpha(Theme.muted, 0.38 * bigness)
 
   states: [
     State {

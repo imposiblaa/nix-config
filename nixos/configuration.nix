@@ -122,9 +122,13 @@
     };
   };
 
+  # Lets members of the video group change the backlight without logind (brightnessctl ships the rules).
+  # The island sets brightness from the Hyprland session, which works either way, but this also makes `brightnessctl` work from anywhere.
+  services.udev.packages = [pkgs.brightnessctl];
+
   users.users.cn = {
     isNormalUser = true;
-    extraGroups = ["wheel"]; # Enable ‘sudo’ for the user.
+    extraGroups = ["wheel" "video"]; # wheel: sudo. video: write access to the backlight (see the brightnessctl udev rules above).
     home = "/home/cn";
     packages = with pkgs; [
       tree

@@ -10,3 +10,6 @@ Quickshell runs as the systemd user service `quickshell` (modules/home-manager/q
 
 ## Debugging the island
 `qs ipc call island debug true` (or `QS_DEBUG=1` in the service) logs every open / close with who closed it and after how many ms.
+
+## Brightness
+The brightness keys run `brightnessctl` from the Hyprland session, then tell the island (`qs ipc call brightness poke`), which reads the real value back (and watches `/sys/class/backlight/*/actual_brightness`). Needs `brightnessctl` installed (it is) and, if setting fails with a permission error, the `video` group and udev rules (`nixos/configuration.nix`). `QS_DEBUG=1` logs what it read.

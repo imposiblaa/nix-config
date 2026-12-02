@@ -59,26 +59,67 @@ Singleton {
   }
 
   // Brightness ------------------------------------------------------------------------------------------------------
+  // The binds run brightnessctl themselves (inside the login session, which is what lets logind grant write access to the backlight)
+  // and then call `qs ipc call brightness poke`. The level shown is always read back from the hardware, so the OSD
+  // can't claim a value that didn't actually change. External changes (hypridle dimming, firmware keys) show up too, via the sysfs file.
+  property string backlight: ""   // e.g. intel_backlight
+  property real maxBrightness: 0
+  property real brightnessValue: -1
+
+  Component.onCompleted: readProc.exec(["brightnessctl", "-m"])
+
   IpcHandler {
     target: "brightness"
+    function poke(): void { readProc.exec(["brightnessctl", "-m"]) }
     function up(): void { root.setBrightness("5%+") }
     function down(): void { root.setBrightness("5%-") }
     function set(value: string): void { root.setBrightness(value) }
   }
 
+  // Set it from the shell itself (needs write access: the video group + udev rules, see nixos/configuration.nix), then read it back
   function setBrightness(arg) {
-    brightnessProc.exec(["brightnessctl", "-m", "-n", "1", "set", arg]);
+    setProc.exec(["brightnessctl", "-m", "set", arg]);
   }
 
   Process {
-    id: brightnessProc
-    // machine readable output: device,class,current,percent,max
-    stdout: StdioCollector {
+    id: setProc
+    stdout: StdioCollector { onStreamFinished: root.applyBrightness(this.text, true) }
+    stderr: StdioCollector {
       onStreamFinished: {
-        const parts = this.text.trim().split(",");
-        if (parts.length < 5) return;
-        root.show("brightness", Number(parts[2]) / Number(parts[4]));
+        if (this.text.trim() !== "") {
+          console.warn("brightnessctl: " + this.text.trim());
+          IslandState.log("brightnessctl set failed: " + this.text.trim());
+        }
       }
     }
+  }
+
+  Process {
+    id: readProc
+    stdout: StdioCollector { onStreamFinished: root.applyBrightness(this.text, root.brightnessValue >= 0) }
+    stderr: StdioCollector {
+      onStreamFinished: if (this.text.trim() !== "") IslandState.log("brightnessctl read failed: " + this.text.trim())
+    }
+  }
+
+  // machine readable output: device,class,current,percent,max
+  function applyBrightness(text, showIt) {
+    const parts = text.trim().split("\n").pop().split(",");
+    if (parts.length < 5) return;
+    const max = Number(parts[4]);
+    if (!(max > 0)) return;
+    const value = Number(parts[2]) / max;
+    if (backlight !== parts[0]) { backlight = parts[0]; maxBrightness = max; }
+    const changed = Math.abs(value - brightnessValue) > 0.0005;
+    IslandState.log("brightness " + parts[0] + " " + parts[2] + "/" + parts[4]);
+    brightnessValue = value;
+    if (showIt) show("brightness", value);
+  }
+
+  // Watch the backlight itself for changes made by anything else
+  FileView {
+    path: root.backlight !== "" ? "/sys/class/backlight/" + root.backlight + "/actual_brightness" : ""
+    watchChanges: true
+    onFileChanged: readProc.exec(["brightnessctl", "-m"])
   }
 }

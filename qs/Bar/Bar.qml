@@ -33,6 +33,7 @@ Scope {
       screen:modelData
 
       WlrLayershell.layer: WlrLayer.Top
+      WlrLayershell.namespace: "island"
       // the island needs the keyboard while it's open (launcher, escape); clicking anywhere else closes it
       WlrLayershell.keyboardFocus: widgetContainer.expanded ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 

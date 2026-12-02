@@ -50,7 +50,12 @@ in
         Restart = "on-failure";
         RestartSec = 2;
         # QS_DEBUG=1 logs island state changes: journalctl --user -u quickshell -f
-        Environment = [ "QS_DEBUG=0" ];
+        # PATH is explicit so the shell finds its tools whatever environment the service was started in: the theme tools by store
+        # path, the rest from the usual profiles (hyprctl, kitty, brightnessctl, wpctl, playerctl ...).
+        Environment = [
+          "QS_DEBUG=0"
+          "PATH=${lib.makeBinPath [ pkgs.matugen pkgs.wallust pkgs.jq pkgs.coreutils pkgs.findutils pkgs.gnused pkgs.gawk pkgs.bash ]}:${config.home.profileDirectory}/bin:/etc/profiles/per-user/${config.home.username}/bin:/run/wrappers/bin:/run/current-system/sw/bin"
+        ];
       };
       Install.WantedBy = [ "graphical-session.target" ];
     };

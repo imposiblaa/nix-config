@@ -94,10 +94,12 @@ Singleton {
   // Colors pulled from an image by one method, as rows of hex, for the editor's suggestions (cached by themectl)
   property var suggestions: ({})   // method -> rows
   property string suggestionsBusy: ""
+  property string suggestError: ""
   function suggest(image, method) {
     const key = image + "|" + method;
     if (suggestions[key]) return;
     suggestionsBusy = key;
+    suggestError = "";
     suggestProc.key = key;
     suggestProc.exec([script, "suggest", image, method]);
   }
@@ -114,6 +116,17 @@ Singleton {
         root.suggestionsBusy = "";
       }
     }
+    stderr: StdioCollector {
+      onStreamFinished: {
+        const msg = this.text.trim();
+        if (msg !== "") {
+          root.suggestError = msg;
+          console.warn("themectl suggest: " + msg);
+          IslandState.log("themectl suggest failed: " + msg);
+        }
+      }
+    }
+    onExited: code => { if (code !== 0 && root.suggestError === "") root.suggestError = "themectl suggest exited with code " + code; }
   }
 
   // Show what's ready right away, then fill in wallpaper themes as their palettes get generated
