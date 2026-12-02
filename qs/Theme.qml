@@ -18,4 +18,9 @@ Singleton {
   property color critical: "#eb6f92"
 
   property string font: "Bitter"
+  property string iconFont: "JetBrainsMono Nerd Font Mono"
+
+  // Dynamic island
+  property real pillHeight: 40
+  property real cardRadius: 20
 }
