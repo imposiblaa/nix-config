@@ -49,6 +49,8 @@ Scope {
 
       mask: Region {
         item: widgetContainer
+
+        Region { item: wifiContainer }
       }
 
       Item {
@@ -107,6 +109,32 @@ Scope {
           screen: panelRoot.screen
           anchors.top: parent.top
           anchors.horizontalCenter: parent.horizontalCenter
+        }
+
+
+        // Wi-Fi -----------------------------------------------------------------------------------------------------------
+        Item {
+          id: wifiContainer
+          anchors.right: batContainer.left
+          anchors.rightMargin: 14
+          anchors.verticalCenter: parent.verticalCenter
+
+          implicitWidth: wifiIcon.implicitWidth
+          implicitHeight: wifiIcon.implicitHeight
+          visible: Wifi.available
+
+          WifiIcon {
+            id: wifiIcon
+            anchors.fill: parent
+            level: Wifi.strength
+            off: !Wifi.enabled || !Wifi.connected
+          }
+
+          MouseArea {
+            anchors.fill: parent
+            anchors.margins: -6
+            onClicked: IslandState.toggle("wifi", panelRoot.screen.name)
+          }
         }
 
 

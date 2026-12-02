@@ -70,6 +70,17 @@ ColumnLayout {
     Layout.bottomMargin: 14
     spacing: 4
 
+    IconButton {
+      icon: Wifi.enabled ? "\u{F0928}" : "\u{F092B}" // 󰤨 󰤫
+      iconColor: Wifi.enabled ? Theme.accent : Theme.muted
+      onClicked: menuRoot.openView("wifi")
+    }
+    IconButton {
+      icon: Bt.enabled ? (Bt.connected ? "\u{F00B1}" : "\u{F00AF}") : "\u{F00B2}" // 󰂱 󰂯 󰂲
+      iconColor: Bt.enabled ? Theme.accent : Theme.muted
+      onClicked: menuRoot.openView("bluetooth")
+    }
+
     Item { Layout.fillWidth: true }
 
     IconButton {

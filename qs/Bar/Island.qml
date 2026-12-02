@@ -5,7 +5,7 @@ import qs
 import qs.Services
 
 // Dynamic island. A single shape at the top center that morphs between faces:
-//   clock (default) · track peek · osd · notification · overview · launcher · power
+//   clock (default) · track peek · osd · notification · overview · launcher · power · wifi · bluetooth
 Rectangle {
   id: widgetContainer
 
@@ -68,6 +68,20 @@ Rectangle {
       PropertyChanges {
         widgetContainer.implicitHeight: launcherPage.implicitHeight
         widgetContainer.implicitWidth: launcherPage.implicitWidth
+      }
+    },
+    State {
+      name: "wifi"
+      PropertyChanges {
+        widgetContainer.implicitHeight: wifiPage.implicitHeight
+        widgetContainer.implicitWidth: wifiPage.implicitWidth
+      }
+    },
+    State {
+      name: "bluetooth"
+      PropertyChanges {
+        widgetContainer.implicitHeight: btPage.implicitHeight
+        widgetContainer.implicitWidth: btPage.implicitWidth
       }
     },
     State {
@@ -235,6 +249,34 @@ Rectangle {
       id: power
       anchors.fill: parent
       active: powerPage.shown
+      onDone: IslandState.close()
+    }
+  }
+
+  // Wi-Fi ---------------------------------------------------------------------------------------------------------------
+  IslandPage {
+    id: wifiPage
+    shown: widgetContainer.state === "wifi"
+    implicitHeight: wifi.implicitHeight
+    implicitWidth: 380
+    WifiView {
+      id: wifi
+      anchors.fill: parent
+      active: wifiPage.shown
+      onDone: IslandState.close()
+    }
+  }
+
+  // Bluetooth -----------------------------------------------------------------------------------------------------------
+  IslandPage {
+    id: btPage
+    shown: widgetContainer.state === "bluetooth"
+    implicitHeight: bluetooth.implicitHeight
+    implicitWidth: 380
+    BluetoothView {
+      id: bluetooth
+      anchors.fill: parent
+      active: btPage.shown
       onDone: IslandState.close()
     }
   }
