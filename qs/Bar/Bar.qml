@@ -54,7 +54,7 @@ Scope {
           right: true
         }
         margins.top: 12
-        exclusiveZone: 0
+        exclusionMode: ExclusionMode.Ignore // sit at the very top, not below the main bar's reserved space
         implicitHeight: 400
         color: "transparent"
         visible: overlayIsland.opacity > 0.001
