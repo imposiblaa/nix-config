@@ -12,7 +12,7 @@ Shipped themes live here (this folder is linked into `~/.config/quickshell/theme
 {
   "name": "Rosé Pine",
   "mode": "dark",
-  "wallpaper": "~/.config/quickshell/wallpapers/wallpaper2.png",
+  "wallpaper": "~/.config/quickshell-wallpapers/wallpaper2.png",
   "colors": {
     "bg0": "#191724", "bg1": "#1f1d2e", "bg2": "#26233a",
     "text": "#e0def4", "textSecondary": "#908caa", "muted": "#6e6a86",
@@ -34,7 +34,7 @@ Shipped themes live here (this folder is linked into `~/.config/quickshell/theme
   "mode": "dark",
   "generate": {
     "from": "wallpaper",
-    "image": "~/.config/quickshell/wallpapers/wallpaper.png",
+    "image": "~/.config/quickshell-wallpapers/wallpaper.png",
     "tool": "matugen",
     "scheme": "scheme-tonal-spot",
     "prefer": "saturation",

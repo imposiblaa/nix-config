@@ -36,10 +36,48 @@ Scope {
       // the island needs the keyboard while it's open (launcher, escape); clicking anywhere else closes it
       WlrLayershell.keyboardFocus: widgetContainer.expanded ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+      // Click-away to close. The grab is armed a moment after the island opens: activated while keyboard focus is still on
+      // the previous window (the island's surface only gets it a few ms later), Hyprland treats it as already outside and
+      // clears it at once, which closed the island right after the morph started. If it still clears early, re-arm it a few
+      // times, then stop using it (escape and the keys still close the island).
       HyprlandFocusGrab {
+        id: grab
         windows: [panelRoot]
-        active: widgetContainer.expanded
-        onCleared: IslandState.close()
+        active: false
+        property double armedAt: 0
+        property int earlyClears: 0
+        property bool broken: false
+
+        onCleared: {
+          const age = Date.now() - armedAt;
+          IslandState.log("focus grab cleared " + age + "ms after arming");
+          if (age < 400) {
+            earlyClears++;
+            if (earlyClears >= 3) { broken = true; IslandState.log("focus grab keeps clearing early, giving up on it"); }
+            else armTimer.restart();
+          } else {
+            IslandState.close("click outside");
+          }
+        }
+      }
+
+      Timer {
+        id: armTimer
+        interval: 300
+        onTriggered: {
+          if (!widgetContainer.expanded || grab.broken) return;
+          grab.armedAt = Date.now();
+          grab.active = true;
+          IslandState.log("focus grab armed");
+        }
+      }
+
+      Connections {
+        target: widgetContainer
+        function onExpandedChanged() {
+          if (widgetContainer.expanded) { grab.earlyClears = 0; armTimer.restart(); }
+          else { armTimer.stop(); grab.active = false; }
+        }
       }
 
       color: "transparent"

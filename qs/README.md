@@ -1,0 +1,12 @@
+# Quickshell island
+
+## Running and applying changes
+Quickshell runs as the systemd user service `quickshell` (modules/home-manager/qs.nix), started with the session by Hyprland's start hook.
+
+- `home-manager switch --flake .#cn@Chip` (or `nixos-rebuild switch`) restarts it by itself when anything in `qs/` changed. No logout needed.
+- New binds in `hyprland/settings.nix` apply with `hyprctl reload`. The start hook (autostart) only runs when Hyprland starts.
+- `systemctl --user restart quickshell` restarts it by hand, `journalctl --user -u quickshell -f` shows its log.
+- Live QML hacking: set `qs.liveEdit = "/path/to/nix-config/qs";` in your home config (once). `~/.config/quickshell` then links to the repo instead of the Nix store, and quickshell reloads whenever you save a file.
+
+## Debugging the island
+`qs ipc call island debug true` (or `QS_DEBUG=1` in the service) logs every open / close with who closed it and after how many ms.

@@ -164,7 +164,7 @@ Rectangle {
   // Escape closes whatever is expanded
   Item {
     focus: widgetContainer.expanded && widgetContainer.state !== "launcher" && widgetContainer.state !== "power" && widgetContainer.state !== "themes"
-    Keys.onEscapePressed: IslandState.close()
+    Keys.onEscapePressed: IslandState.close("escape")
   }
 
   // Clock ---------------------------------------------------------------------------------------------------------------
@@ -247,7 +247,7 @@ Rectangle {
       id: launcher
       anchors.fill: parent
       active: launcherPage.shown
-      onDone: IslandState.close()
+      onDone: IslandState.close("view done")
     }
   }
 
@@ -261,7 +261,7 @@ Rectangle {
       id: power
       anchors.fill: parent
       active: powerPage.shown
-      onDone: IslandState.close()
+      onDone: IslandState.close("view done")
     }
   }
 
@@ -275,7 +275,7 @@ Rectangle {
       id: themeView
       anchors.fill: parent
       active: themesPage.shown
-      onDone: IslandState.close()
+      onDone: IslandState.close("view done")
     }
   }
 
@@ -302,7 +302,7 @@ Rectangle {
       id: wifi
       anchors.fill: parent
       active: wifiPage.shown
-      onDone: IslandState.close()
+      onDone: IslandState.close("view done")
     }
   }
 
@@ -316,7 +316,7 @@ Rectangle {
       id: bluetooth
       anchors.fill: parent
       active: btPage.shown
-      onDone: IslandState.close()
+      onDone: IslandState.close("view done")
     }
   }
 }

@@ -111,7 +111,8 @@
       -- Autostart
       hl.on("hyprland.start", function()
         hl.exec_cmd("systemctl --user restart hyprpaper.service")
-        hl.exec_cmd("qs")
+        -- quickshell runs as a user service (modules/home-manager/qs.nix): give it this session's environment, then (re)start it
+        hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP XDG_SESSION_TYPE PATH && systemctl --user restart quickshell.service")
         hl.exec_cmd("hyprpaper")
         hl.exec_cmd("hypridle")
         hl.exec_cmd("nm-applet --indicator")
