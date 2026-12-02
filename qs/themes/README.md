@@ -20,7 +20,7 @@ Shipped themes live here (this folder is linked into `~/.config/quickshell/theme
 ```
 
 - `mode`: `dark` or `light`. Switches GTK's color scheme preference.
-- `wallpaper` (optional): set as the wallpaper when the theme is applied (needs hyprpaper). `~/`, absolute, or relative to the theme file.
+- `wallpaper` (optional): shown as a thumbnail in the picker and set as the wallpaper when the theme is applied (needs hyprpaper). `~/`, absolute, or relative to the theme file.
 - `colors` are the roles `qs/Theme.qml` has: three surfaces (`bg0` darkest/page, `bg1`, `bg2` raised), three text tones, `accent`, and `success` / `error` (warning) / `critical`.
 - Optional `colors.ansi`: 16 terminal colors for kitty. Otherwise they are derived from the roles.
 

@@ -86,6 +86,54 @@ ColumnLayout {
     }
   }
 
+  // The theme in view: its wallpaper (or, for themes without one, its colors), a little larger
+  Item {
+    id: banner
+    readonly property var theme: Themes.shown
+    Layout.fillWidth: true
+    Layout.leftMargin: Theme.pad
+    Layout.rightMargin: Theme.pad
+    Layout.bottomMargin: 6
+    implicitHeight: 92
+
+    Rectangle {
+      anchors.fill: parent
+      radius: 14
+      color: banner.theme?.colors.bg0 ?? Theme.bg2
+      Behavior on color { ColorAnimation { duration: 200 } }
+    }
+
+    RoundedImage {
+      id: bannerImage
+      anchors.fill: parent
+      radius: 14
+      visible: banner.theme?.wallpaper != null
+      source: banner.theme?.wallpaper ? "file://" + banner.theme.wallpaper : ""
+      opacity: ready ? 1 : 0
+      Behavior on opacity { NumberAnimation { duration: 220 } }
+    }
+
+    // palette dots, always there, so the theme's colors are visible on top of any wallpaper
+    Row {
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      anchors.margins: 8
+      spacing: 5
+      Repeater {
+        model: banner.theme ? [banner.theme.colors.bg2, banner.theme.colors.accent, banner.theme.colors.text, banner.theme.colors.critical] : []
+        Rectangle {
+          required property string modelData
+          width: 14
+          height: 14
+          radius: 7
+          color: modelData
+          border.width: 1
+          border.color: Qt.alpha("#000000", 0.25)
+        }
+      }
+    }
+  }
+
   ListView {
     id: list
     Layout.fillWidth: true
@@ -118,11 +166,21 @@ ColumnLayout {
         anchors.rightMargin: 14
         spacing: 12
 
-        // swatch: the theme's own background, with its accent, text and critical colors
-        Rectangle {
+        // wallpaper themes: a thumbnail
+        RoundedImage {
+          visible: row.modelData.wallpaper != null
           implicitWidth: 52
-          implicitHeight: 24
-          radius: 12
+          implicitHeight: 28
+          radius: 8
+          source: row.modelData.wallpaper ? "file://" + row.modelData.wallpaper : ""
+        }
+
+        // the rest: the theme's own background, with its accent, text and critical colors
+        Rectangle {
+          visible: row.modelData.wallpaper == null
+          implicitWidth: 52
+          implicitHeight: 28
+          radius: 8
           color: row.modelData.colors.bg0
           border.width: 1
           border.color: Qt.alpha(row.modelData.colors.text, 0.18)
