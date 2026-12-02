@@ -39,7 +39,7 @@ ColumnLayout {
   function launch(app) {
     if (!app) return;
     // DesktopEntry.execute() ignores Terminal=true, so those (vim, btop, yazi...) get a terminal here
-    if (app.runInTerminal) Quickshell.execDetached({ command: ["kitty", "-e", ...app.command], workingDirectory: app.workingDirectory });
+    if (app.runInTerminal) Quickshell.execDetached({ command: [Theme.terminal, "-e", ...app.command], workingDirectory: app.workingDirectory });
     else app.execute();
     done();
   }

@@ -37,7 +37,11 @@ Item {
     to: 0
     duration: Notifs.timeout
     paused: running && hover.hovered
-    onFinished: root.notif?.expire()
+    onFinished: {
+      // critical ones tuck into the clock's dot rather than vanishing
+      if (root.critical) Notifs.collapse(root.notif);
+      else root.notif?.expire();
+    }
   }
 
   function restartCountdown() {

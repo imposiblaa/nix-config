@@ -3,6 +3,7 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import qs
+import qs.Services
 
 RowLayout {
   id: clockRow
@@ -23,7 +24,9 @@ RowLayout {
   Text { 
     text: "•"; 
     font.pixelSize: 12; 
-    color: Theme.muted;
+    // red while a critical notification is waiting
+    color: Notifs.criticalPending ? Theme.critical : Theme.muted;
+    Behavior on color { ColorAnimation { duration: 250 } }
   }
 
   Text {

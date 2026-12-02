@@ -11,15 +11,29 @@ Rectangle {
 
   required property ShellScreen screen
 
+  // Two islands share each screen: the main one (Top layer) and an overlay twin that only ever shows the
+  // passing faces (osd, notification, track), so those still appear over fullscreen windows.
+  // They crossfade, so the handoff is invisible.
+  property bool overlay: false
+
   readonly property bool isFocusedScreen: (Hyprland.focusedMonitor?.name ?? screen.name) === screen.name
   readonly property bool expanded: IslandState.view !== "" && IslandState.screen === screen.name
 
-  // Expanded views win, then transient ones (only on the focused monitor), then the clock
-  state: expanded ? IslandState.view
-       : isFocusedScreen && Osd.active ? "osd"
-       : isFocusedScreen && Notifs.current ? "notification"
-       : isFocusedScreen && Media.peeking ? "track"
+  // Transient faces only on the focused monitor, and never while a view is expanded
+  readonly property string passing: expanded || !isFocusedScreen ? ""
+       : Osd.active ? "osd"
+       : Notifs.current ? "notification"
+       : Media.peeking ? "track"
+       : ""
+
+  // Expanded views win, then passing ones, then the clock. The overlay twin rests as an invisible clock-sized pill.
+  state: overlay ? (passing !== "" ? passing : "hidden")
+       : expanded ? IslandState.view
        : "clock"
+
+  // Whichever twin isn't in use fades away
+  opacity: overlay ? (passing !== "" ? 1 : 0) : (passing !== "" ? 0 : 1)
+  Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
   implicitHeight: Theme.pillHeight
   implicitWidth: clockPage.implicitWidth
@@ -30,6 +44,13 @@ Rectangle {
   states: [
     State {
       name: "clock"
+      PropertyChanges {
+        widgetContainer.implicitHeight: Theme.pillHeight
+        widgetContainer.implicitWidth: clockPage.implicitWidth
+      }
+    },
+    State {
+      name: "hidden"
       PropertyChanges {
         widgetContainer.implicitHeight: Theme.pillHeight
         widgetContainer.implicitWidth: clockPage.implicitWidth
@@ -107,7 +128,11 @@ Rectangle {
   MouseArea {
     anchors.fill: parent
     enabled: widgetContainer.state === "clock" || widgetContainer.state === "track" || widgetContainer.state === "osd"
-    onClicked: IslandState.toggle("overview", widgetContainer.screen.name)
+    onClicked: {
+      // a red dot means a critical notification is tucked away: click to bring it back
+      if (widgetContainer.state === "clock" && Notifs.criticalCollapsed) Notifs.expandCritical();
+      else IslandState.toggle("overview", widgetContainer.screen.name);
+    }
     property real wheelAcc: 0
     onWheel: event => {
       // scroll on the pill nudges the volume, 5% per notch (touchpads send lots of tiny events, so accumulate)

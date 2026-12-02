@@ -44,6 +44,38 @@ Scope {
 
       color: "transparent"
 
+      // Overlay twin: shows osd, notifications and track peeks above fullscreen windows. Only mapped while it has something to show.
+      PanelWindow {
+        id: overlayRoot
+        screen: panelRoot.screen
+        anchors {
+          top: true
+          left: true
+          right: true
+        }
+        margins.top: 12
+        exclusiveZone: 0
+        implicitHeight: 400
+        color: "transparent"
+        visible: overlayIsland.opacity > 0.001
+
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "island-overlay"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+        mask: Region {
+          item: overlayIsland
+        }
+
+        Island {
+          id: overlayIsland
+          overlay: true
+          screen: panelRoot.screen
+          anchors.top: parent.top
+          anchors.horizontalCenter: parent.horizontalCenter
+        }
+      }
+
       exclusiveZone: 40
       implicitHeight: 400
 

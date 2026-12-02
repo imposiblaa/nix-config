@@ -18,6 +18,7 @@ Singleton {
   property color critical: "#eb6f92"
 
   property string font: "Bitter"
+  property string terminal: "kitty" // what terminal apps from the launcher run in
   property string iconFont: "JetBrainsMono Nerd Font Mono"
 
   // Dynamic island
