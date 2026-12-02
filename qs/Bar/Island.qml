@@ -270,7 +270,7 @@ Rectangle {
     id: themesPage
     shown: widgetContainer.state === "themes"
     implicitHeight: themeView.implicitHeight
-    implicitWidth: 360
+    implicitWidth: themeView.editing ? 480 : 360
     ThemeView {
       id: themeView
       anchors.fill: parent

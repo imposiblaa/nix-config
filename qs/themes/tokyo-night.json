@@ -1,9 +1,17 @@
 {
   "name": "Tokyo Night",
   "mode": "dark",
+  "wallpaper": "wallpapers/tokyo-night.jpg",
   "colors": {
-    "bg0": "#1a1b26", "bg1": "#16161e", "bg2": "#292e42",
-    "text": "#c0caf5", "textSecondary": "#9aa5ce", "muted": "#565f89",
-    "accent": "#7aa2f7", "success": "#9ece6a", "error": "#e0af68", "critical": "#f7768e"
+    "bg0": "#1a1b26",
+    "bg1": "#16161e",
+    "bg2": "#292e42",
+    "text": "#c0caf5",
+    "textSecondary": "#9aa5ce",
+    "muted": "#565f89",
+    "accent": "#7aa2f7",
+    "success": "#9ece6a",
+    "error": "#e0af68",
+    "critical": "#f7768e"
   }
 }

@@ -91,15 +91,28 @@ Singleton {
     }
   }
 
-  // A palette from an image, for "start from wallpaper"
-  signal paletteReady(var colors)
-  function generatePalette(image, tool, mode) {
-    paletteProc.exec([script, "palette", image, tool ?? "matugen", mode ?? "dark"]);
+  // Colors pulled from an image by one method, as rows of hex, for the editor's suggestions (cached by themectl)
+  property var suggestions: ({})   // method -> rows
+  property string suggestionsBusy: ""
+  function suggest(image, method) {
+    const key = image + "|" + method;
+    if (suggestions[key]) return;
+    suggestionsBusy = key;
+    suggestProc.key = key;
+    suggestProc.exec([script, "suggest", image, method]);
   }
   Process {
-    id: paletteProc
+    id: suggestProc
+    property string key
     stdout: StdioCollector {
-      onStreamFinished: { try { root.paletteReady(JSON.parse(this.text)) } catch (e) {} }
+      onStreamFinished: {
+        try {
+          const copy = Object.assign({}, root.suggestions);
+          copy[suggestProc.key] = JSON.parse(this.text);
+          root.suggestions = copy;
+        } catch (e) {}
+        root.suggestionsBusy = "";
+      }
     }
   }
 

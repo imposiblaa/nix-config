@@ -2,6 +2,8 @@
 
 One JSON file per theme. `scripts/themectl` reads them, the island's theme picker (`SUPER+T`, or `qs ipc call island themes`) switches between them live.
 
+Every theme can have a `wallpaper`; the picker shows it as a thumbnail next to the palette swatches. The wallpapers of the shipped manual themes in `wallpapers/` are generated placeholder gradients from each palette, swap in real ones whenever.
+
 Shipped themes live here (this folder is linked into `~/.config/quickshell/themes/` by home-manager). Your own go in `~/.config/quickshell-themes/` (writable, no rebuild, wins on a name clash). The file name is the theme id.
 
 ## Manual theme
@@ -59,5 +61,5 @@ Shipped themes live here (this folder is linked into `~/.config/quickshell/theme
 Not live: anything Stylix generates at build time (hyprlock, wofi, the GTK/Qt theme files themselves, VS Code). Those keep the Stylix palette until the next `home-manager switch`. The saved choice is in `~/.local/state/quickshell/theme/current`.
 
 ## Editing and live reload
-- In the picker, press `E` on a theme: swatches for every color, pick one (click or Tab), type a hex or drag H/S/L, the shell previews as you go. `Save` (or Enter) writes `~/.config/quickshell-themes/<id>.json`; shipped themes are copied to `<id>-custom` instead of being edited. `Discard` (or Escape) throws the changes away. `From wallpaper` fills the swatches with a palette generated from the theme's wallpaper (matugen), which you can then tweak; saving writes the result as plain manual colors.
+- In the picker, press `E` on a theme: swatches for every color, pick one (click or Tab), type a hex or drag H/S/L, the shell previews as you go. `Save` (or Enter) writes `~/.config/quickshell-themes/<id>.json`; shipped themes are copied to `<id>-custom` instead of being edited. `Discard` (or Escape) throws the changes away. The editor labels each color with its Rosé Pine name (base, surface, overlay, muted, subtle, text, love, gold, pine, foam) and what it does in the shell. Below the sliders are colors pulled from the theme's wallpaper, with a method selector (matugen scheme types tonal / vibrant / expressive / fidelity / content, or wallust k-means / full scan, each cached): select a role, click a suggestion to assign it, tweak with hex or H/S/L. Saving writes plain manual colors.
 - Saving a theme file in your editor re-applies it right away when it is the active or previewed theme.

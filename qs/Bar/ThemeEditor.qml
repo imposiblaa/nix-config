@@ -10,22 +10,43 @@ ColumnLayout {
 
   property var theme: null        // resolved theme being edited
   property var draft: ({})        // role -> hex, edited
-  property int selected: 6        // index into Themes.roles, starts on accent
-  readonly property string role: Themes.roles[selected]
+  property int selected: 9        // index into slots, starts on foam (accent)
+  readonly property string role: slots[selected].role
+  property string method: "tonal-spot"
   readonly property color value: draft[role] ?? "#000000"
 
   signal finished(bool saved)
 
-  readonly property var labels: ({
-    bg0: "Background", bg1: "Surface", bg2: "Raised", text: "Text", textSecondary: "Secondary text", muted: "Muted",
-    accent: "Accent", success: "Success", error: "Warning", critical: "Critical"
-  })
+  // Rosé Pine's names for the roles, in palette order, and what each one does in the shell
+  readonly property var slots: [
+    { role: "bg0",           name: "base",    use: "background of the island and bar" },
+    { role: "bg1",           name: "surface", use: "cards and secondary surfaces" },
+    { role: "bg2",           name: "overlay", use: "raised parts, hover, switches, sliders' tracks" },
+    { role: "muted",         name: "muted",   use: "hints, dim icons, the clock's dot" },
+    { role: "textSecondary", name: "subtle",  use: "secondary text, dates, labels" },
+    { role: "text",          name: "text",    use: "primary text and the clock" },
+    { role: "critical",      name: "love",    use: "critical notifications, red dot, destructive buttons" },
+    { role: "error",         name: "gold",    use: "warnings, low battery" },
+    { role: "success",       name: "pine",    use: "success, secondary accents" },
+    { role: "accent",        name: "foam",    use: "the accent: toggles, today, active icons" }
+  ]
+
+  // Suggestions from the wallpaper: how they're calculated
+  readonly property var methods: [
+    { id: "tonal-spot", label: "tonal" }, { id: "vibrant", label: "vibrant" }, { id: "expressive", label: "expressive" },
+    { id: "fidelity", label: "fidelity" }, { id: "content", label: "content" },
+    { id: "kmeans", label: "k-means" }, { id: "full", label: "full" }
+  ]
+  readonly property string wallpaper: theme?.wallpaper ?? Themes.themes.find(t => t.id === Themes.current)?.wallpaper ?? ""
+  readonly property var suggestionRows: Themes.suggestions[wallpaper + "|" + method] ?? []
+  onMethodChanged: if (wallpaper !== "") Themes.suggest(wallpaper, method)
 
   function begin(t) {
     theme = t;
     draft = Object.assign({}, t.colors);
-    selected = 6;
+    selected = 9;
     Themes.editing = true;
+    if (wallpaper !== "") Themes.suggest(wallpaper, method);
     hex.text = draft[role];
     hex.forceActiveFocus();
     selectTimer.restart();
@@ -39,7 +60,7 @@ ColumnLayout {
   }
 
   function pick(i) {
-    selected = (i + Themes.roles.length) % Themes.roles.length;
+    selected = (i + slots.length) % slots.length;
     hex.text = draft[role];
     hex.forceActiveFocus();
     selectTimer.restart();
@@ -60,16 +81,6 @@ ColumnLayout {
     Themes.editing = false;
     if (!saved) Themes.paint(Themes.themes.find(t => t.id === Themes.current) ?? theme);
     finished(saved);
-  }
-
-  Connections {
-    target: Themes
-    function onPaletteReady(colors) {
-      if (!root.theme) return;
-      root.draft = Object.assign({}, root.draft, colors);
-      Themes.paintColors(root.draft);
-      hex.text = root.draft[root.role];
-    }
   }
 
   spacing: 10
@@ -113,31 +124,41 @@ ColumnLayout {
     }
   }
 
-  // The colors ------------------------------------------------------------------------------------------------------
+  // The colors, each with its Rosé Pine name ---------------------------------------------------------------------------
   Row {
     Layout.alignment: Qt.AlignHCenter
-    spacing: 9
+    spacing: 4
 
     Repeater {
-      model: Themes.roles
+      model: root.slots
 
-      Rectangle {
-        required property string modelData
+      Item {
+        required property var modelData
         required property int index
         readonly property bool isSelected: root.selected === index
-        width: 26
-        height: 26
-        radius: 13
-        color: root.draft[modelData] ?? "#000"
-        border.width: isSelected ? 2 : 1
-        border.color: isSelected ? Theme.text : Qt.alpha(Theme.text, 0.2)
-        scale: isSelected ? 1.12 : 1
-        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+        width: 36
+        height: 46
 
-        MouseArea {
-          anchors.fill: parent
-          onClicked: root.pick(parent.index)
+        Rectangle {
+          anchors.horizontalCenter: parent.horizontalCenter
+          width: 26
+          height: 26
+          radius: 13
+          color: root.draft[parent.modelData.role] ?? "#000"
+          border.width: parent.isSelected ? 2 : 1
+          border.color: parent.isSelected ? Theme.text : Qt.alpha(Theme.text, 0.2)
+          scale: parent.isSelected ? 1.12 : 1
+          Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
         }
+        Text {
+          anchors.bottom: parent.bottom
+          anchors.horizontalCenter: parent.horizontalCenter
+          text: parent.modelData.name
+          font.family: Theme.font
+          font.pixelSize: 10
+          color: parent.isSelected ? Theme.text : Theme.muted
+        }
+        MouseArea { anchors.fill: parent; onClicked: root.pick(parent.index) }
       }
     }
   }
@@ -150,9 +171,10 @@ ColumnLayout {
 
     Text {
       Layout.fillWidth: true
-      text: root.labels[root.role]
+      text: root.slots[root.selected].name + " \u2014 " + root.slots[root.selected].use
+      elide: Text.ElideRight
       font.family: Theme.font
-      font.pixelSize: 13
+      font.pixelSize: 12
       color: Theme.textSecondary
     }
 
@@ -273,12 +295,97 @@ ColumnLayout {
     }
   }
 
+  // Suggestions from the wallpaper ----------------------------------------------------------------------------------------
+  ColumnLayout {
+    visible: root.wallpaper !== ""
+    Layout.fillWidth: true
+    Layout.leftMargin: Theme.pad + 2
+    Layout.rightMargin: Theme.pad + 2
+    spacing: 6
+
+    RowLayout {
+      Layout.fillWidth: true
+      spacing: 2
+
+      Text {
+        text: "Wallpaper"
+        font.family: Theme.font
+        font.pixelSize: 11
+        color: Theme.muted
+        Layout.rightMargin: 6
+      }
+
+      Repeater {
+        model: root.methods
+
+        Rectangle {
+          required property var modelData
+          readonly property bool isSelected: root.method === modelData.id
+          implicitWidth: chipText.implicitWidth + 14
+          implicitHeight: 22
+          radius: 11
+          color: isSelected ? Theme.bg2 : "transparent"
+          Behavior on color { ColorAnimation { duration: 120 } }
+          Text {
+            id: chipText
+            anchors.centerIn: parent
+            text: parent.modelData.label
+            font.family: Theme.font
+            font.pixelSize: 11
+            color: parent.isSelected ? Theme.text : Theme.textSecondary
+          }
+          MouseArea { anchors.fill: parent; onClicked: root.method = parent.modelData.id }
+        }
+      }
+      Item { Layout.fillWidth: true }
+    }
+
+    Column {
+      spacing: 5
+      Repeater {
+        model: root.suggestionRows
+
+        Row {
+          required property var modelData
+          spacing: 5
+          Repeater {
+            model: parent.modelData
+
+            Rectangle {
+              required property string modelData
+              width: 22
+              height: 22
+              radius: 7
+              color: modelData
+              border.width: sugMouse.containsMouse ? 2 : 1
+              border.color: sugMouse.containsMouse ? Theme.text : Qt.alpha(Theme.text, 0.15)
+              MouseArea {
+                id: sugMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                onClicked: { root.setColor(parent.modelData); hex.text = parent.modelData; }
+              }
+            }
+          }
+        }
+      }
+      Text {
+        visible: root.suggestionRows.length === 0
+        text: "Generating…"
+        font.family: Theme.font
+        font.pixelSize: 11
+        color: Theme.muted
+      }
+    }
+  }
+
   // Actions ---------------------------------------------------------------------------------------------------------
   RowLayout {
     Layout.fillWidth: true
     Layout.leftMargin: Theme.pad - 6
     Layout.rightMargin: Theme.pad - 6
     Layout.bottomMargin: 12
+    Layout.topMargin: 2
     spacing: 4
 
     component Action: Rectangle {
@@ -303,11 +410,6 @@ ColumnLayout {
       MouseArea { id: actMouse; anchors.fill: parent; hoverEnabled: true; onClicked: act.clicked() }
     }
 
-    Action {
-      visible: root.theme?.wallpaper != null
-      label: "From wallpaper"
-      onClicked: Themes.generatePalette(root.theme.wallpaper, root.theme.generator ?? "matugen", root.theme.mode)
-    }
     Item { Layout.fillWidth: true }
     Action { label: "Discard"; onClicked: root.close(false) }
     Action { label: "Save"; primary: true; onClicked: root.save() }

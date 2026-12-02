@@ -140,11 +140,22 @@ ColumnLayout {
       Behavior on opacity { NumberAnimation { duration: 220 } }
     }
 
-    // palette dots, always there, so the theme's colors are visible on top of any wallpaper
-    Row {
+    // palette dots on a pill of the theme's own base color, so they read on any wallpaper
+    Rectangle {
       anchors.right: parent.right
       anchors.bottom: parent.bottom
       anchors.margins: 8
+      width: bannerDots.implicitWidth + 16
+      height: 26
+      radius: 13
+      color: Qt.alpha(banner.theme?.colors.bg0 ?? Theme.bg0, 0.82)
+      border.width: 1
+      border.color: Qt.alpha(banner.theme?.colors.text ?? Theme.text, 0.12)
+      Behavior on color { ColorAnimation { duration: 200 } }
+
+    Row {
+      id: bannerDots
+      anchors.centerIn: parent
       spacing: 5
       Repeater {
         model: banner.theme ? [banner.theme.colors.bg2, banner.theme.colors.accent, banner.theme.colors.text, banner.theme.colors.critical] : []
@@ -158,6 +169,7 @@ ColumnLayout {
           border.color: Qt.alpha("#000000", 0.25)
         }
       }
+    }
     }
   }
 
@@ -194,21 +206,20 @@ ColumnLayout {
         anchors.rightMargin: 14
         spacing: 12
 
-        // wallpaper themes: a thumbnail
+        // wallpaper thumbnail (themes without one get their base color)
         RoundedImage {
-          visible: row.modelData.wallpaper != null
           implicitWidth: 52
           implicitHeight: 28
           radius: 8
+          fallback: row.modelData.colors.bg0
           source: row.modelData.wallpaper ? "file://" + row.modelData.wallpaper : ""
         }
 
-        // the rest: the theme's own background, with its accent, text and critical colors
+        // and the palette: accent, text, critical on the theme's own base
         Rectangle {
-          visible: row.modelData.wallpaper == null
           implicitWidth: 52
           implicitHeight: 28
-          radius: 8
+          radius: 14
           color: row.modelData.colors.bg0
           border.width: 1
           border.color: Qt.alpha(row.modelData.colors.text, 0.18)

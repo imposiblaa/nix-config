@@ -5,7 +5,7 @@
 #   themectl list          every theme, resolved, as a json array (generates missing wallpaper palettes)
 #   themectl list-fast     same, but skips wallpaper themes that still need generating
 #   themectl show <id>     one resolved theme
-#   themectl palette <image> [tool] [mode]   generate a palette from an image (the editor uses this)
+#   themectl suggest <image> <method>        colors from an image, as rows of hex (the editor uses this)
 #   themectl save <id> <json>                write a theme file to the user folder
 #   themectl apply <id>    resolve, remember it, push to kitty / hyprland / gtk / wallpaper, print it
 #   themectl current       resolved current theme (falls back to the default one)
@@ -194,11 +194,36 @@ case "${1:-}" in
     done
     printf ']\n'
     ;;
-  palette) # themectl palette <image> [tool] [mode]: a generated palette for the editor, as colors json
-    mkdir -p "$state"
-    jq -n --arg i "$(expand_path "${2:?image}" "$PWD")" --arg t "${3:-matugen}" --arg m "${4:-dark}" \
-      '{ generate: { image: $i, tool: $t, mode: $m } }' > "$state/scratch.json"
-    generate scratch "$state/scratch.json" | jq -c 'del(.ansi)'
+  suggest) # themectl suggest <image> <method>: colors from an image for the editor, rows of hex, cached per method
+    # methods: tonal-spot vibrant expressive fidelity content (matugen), kmeans full (wallust)
+    mkdir -p "$state/cache"
+    image="$(expand_path "${2:?image}" "$PWD")"; method="${3:-tonal-spot}"
+    [ -f "$image" ] || { echo "themectl: wallpaper not found: $image" >&2; exit 1; }
+    key="$(printf '%s|%s|%s|v1' "$image" "$(stat -c '%s-%Y' "$image")" "$method" | sha1sum | cut -c1-12)"
+    cache="$state/cache/suggest-$method-$key.json"
+    if [ ! -f "$cache" ]; then
+      case "$method" in
+        tonal-spot|vibrant|expressive|fidelity|content)
+          matugen image "$image" --json hex --dry-run --type "scheme-$method" --prefer saturation 2>/dev/null \
+            | jq -c '.colors | map_values(.dark.color) as $c | [
+                [ $c.background, $c.surface_container_low, $c.surface_container, $c.surface_container_high, $c.outline_variant, $c.outline, $c.on_surface_variant, $c.on_surface ],
+                [ $c.primary, $c.primary_container, $c.secondary, $c.secondary_container, $c.tertiary, $c.tertiary_container, $c.error, $c.error_container ],
+                [ $c.primary_fixed, $c.primary_fixed_dim, $c.secondary_fixed, $c.secondary_fixed_dim, $c.tertiary_fixed, $c.tertiary_fixed_dim, $c.inverse_primary, $c.inverse_surface ] ]' > "$cache.tmp"
+          ;;
+        kmeans|full)
+          cfg="$state/wallust-$method.toml"
+          printf 'backend = "%s"\ncolor_space = "lch"\nthreshold = 20\npalette = "dark16"\n' "$method" > "$cfg"
+          wallust run -C "$cfg" -s -T -q --no-hooks -n --print-scheme "$image" 2>/dev/null \
+            | jq -R -s -c "$JQ_LIB"'
+                split("\n") | map(select(length > 0) | ascii_downcase) | unique
+                | map({ c: ., l: (rgb | (.[0] * 0.3 + .[1] * 0.59 + .[2] * 0.11)) }) | sort_by(.l) | map(.c)
+                | [ .[0:8], .[8:16] ] | map(select(length > 0))' > "$cache.tmp"
+          ;;
+        *) echo "themectl: unknown method: $method" >&2; exit 1 ;;
+      esac
+      mv "$cache.tmp" "$cache"
+    fi
+    cat "$cache"
     ;;
   save) # themectl save <id> <json>: writes ~/.config/quickshell-themes/<id>.json (pretty printed)
     id="${2:?theme id}"; mkdir -p "$user"
