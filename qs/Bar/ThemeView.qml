@@ -10,6 +10,7 @@ ColumnLayout {
   property bool active: false
   property int selected: 0
   property bool committed: false
+  property bool editing: false
   readonly property int maxRows: 7
 
   signal done()
@@ -23,6 +24,14 @@ ColumnLayout {
     const t = Themes.themes[selected];
     if (t) Themes.preview(t.id);
     list.positionViewAtIndex(selected, ListView.Contain);
+  }
+
+  function startEdit() {
+    const t = Themes.themes[selected];
+    if (!t || editing) return;
+    Themes.preview(t.id);
+    editing = true;
+    editor.begin(t);
   }
 
   function commit() {
@@ -40,6 +49,8 @@ ColumnLayout {
       selected = indexOfCurrent();
       keys.forceActiveFocus();
     } else if (!committed) {
+      if (editing) editor.close(false);
+      editing = false;
       Themes.endPreview();
     }
   }
@@ -50,6 +61,13 @@ ColumnLayout {
 
   spacing: 4
 
+  ThemeEditor {
+    id: editor
+    visible: root.editing
+    Layout.fillWidth: true
+    onFinished: saved => { root.editing = false; if (saved) root.done(); else keys.forceActiveFocus(); }
+  }
+
   Item {
     id: keys
     Keys.onPressed: event => {
@@ -57,12 +75,14 @@ ColumnLayout {
       else if (event.key === Qt.Key_Up || event.key === Qt.Key_K) root.choose(root.selected - 1);
       else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.commit();
       else if (event.key === Qt.Key_Escape) root.done();
+      else if (event.key === Qt.Key_E) root.startEdit();
       else return;
       event.accepted = true;
     }
   }
 
   RowLayout {
+    visible: !root.editing
     Layout.fillWidth: true
     Layout.leftMargin: Theme.pad + 2
     Layout.rightMargin: Theme.pad
@@ -78,6 +98,12 @@ ColumnLayout {
       color: Theme.text
     }
     Text {
+      text: "E to edit"
+      font.family: Theme.font
+      font.pixelSize: 11
+      color: Theme.muted
+    }
+    Text {
       visible: Themes.loading
       text: "Generating…"
       font.family: Theme.font
@@ -89,6 +115,7 @@ ColumnLayout {
   // The theme in view: its wallpaper (or, for themes without one, its colors), a little larger
   Item {
     id: banner
+    visible: !root.editing
     readonly property var theme: Themes.shown
     Layout.fillWidth: true
     Layout.leftMargin: Theme.pad
@@ -136,6 +163,7 @@ ColumnLayout {
 
   ListView {
     id: list
+    visible: !root.editing
     Layout.fillWidth: true
     Layout.leftMargin: 8
     Layout.rightMargin: 8

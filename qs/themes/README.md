@@ -57,3 +57,7 @@ Shipped themes live here (this folder is linked into `~/.config/quickshell/theme
 | Wallpaper | `hyprctl hyprpaper wallpaper` |
 
 Not live: anything Stylix generates at build time (hyprlock, wofi, the GTK/Qt theme files themselves, VS Code). Those keep the Stylix palette until the next `home-manager switch`. The saved choice is in `~/.local/state/quickshell/theme/current`.
+
+## Editing and live reload
+- In the picker, press `E` on a theme: swatches for every color, pick one (click or Tab), type a hex or drag H/S/L, the shell previews as you go. `Save` (or Enter) writes `~/.config/quickshell-themes/<id>.json`; shipped themes are copied to `<id>-custom` instead of being edited. `Discard` (or Escape) throws the changes away. `From wallpaper` fills the swatches with a palette generated from the theme's wallpaper (matugen), which you can then tweak; saving writes the result as plain manual colors.
+- Saving a theme file in your editor re-applies it right away when it is the active or previewed theme.

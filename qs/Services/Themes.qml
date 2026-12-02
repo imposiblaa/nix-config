@@ -20,10 +20,86 @@ Singleton {
 
   readonly property var shown: themes.find(t => t.id === (previewing !== "" ? previewing : current)) ?? null
 
-  function paint(theme) {
-    const c = theme.colors;
-    for (const k of ["bg0", "bg1", "bg2", "text", "textSecondary", "accent", "muted", "success", "error", "critical"]) {
-      if (c[k]) Theme[k] = c[k];
+  readonly property var roles: ["bg0", "bg1", "bg2", "text", "textSecondary", "muted", "accent", "success", "error", "critical"]
+
+  function paintColors(c) {
+    for (const k of roles) if (c[k]) Theme[k] = c[k];
+  }
+
+  function paint(theme) { paintColors(theme.colors) }
+
+  // Swap one resolved theme into the list (after its file changed or was saved)
+  function replaceTheme(t) {
+    const i = themes.findIndex(x => x.id === t.id);
+    const copy = themes.slice();
+    if (i >= 0) copy[i] = t; else copy.push(t);
+    themes = copy;
+  }
+
+  // Live reload: saving the theme file you're looking at re-applies it right away
+  property bool editing: false // the editor owns the colors while it's open
+  FileView {
+    path: root.shown?.file ?? ""
+    watchChanges: true
+    onFileChanged: if (!root.editing && root.shown) reloadProc.exec([root.script, "show", root.shown.id])
+  }
+
+  Process {
+    id: reloadProc
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          const t = JSON.parse(this.text);
+          root.replaceTheme(t);
+          if (t.id === root.current && root.previewing === "") {
+            root.paint(t);
+            applyProc.exec([root.script, "apply", t.id]); // the other apps too
+          } else if (t.id === root.previewing) root.paint(t);
+        } catch (e) {}
+      }
+    }
+  }
+
+  // Save a theme from the editor into the user's theme folder, then select it
+  function save(id, theme, makeCurrent) {
+    saveProc.pendingId = id;
+    saveProc.pendingCurrent = makeCurrent;
+    saveProc.exec([script, "save", id, JSON.stringify(theme)]);
+  }
+
+  Process {
+    id: saveProc
+    property string pendingId
+    property bool pendingCurrent
+    onExited: {
+      showProc.pendingCurrent = pendingCurrent;
+      showProc.exec([root.script, "show", pendingId]);
+    }
+  }
+
+  Process {
+    id: showProc
+    property bool pendingCurrent
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          const t = JSON.parse(this.text);
+          root.replaceTheme(t);
+          if (showProc.pendingCurrent) root.apply(t.id);
+        } catch (e) {}
+      }
+    }
+  }
+
+  // A palette from an image, for "start from wallpaper"
+  signal paletteReady(var colors)
+  function generatePalette(image, tool, mode) {
+    paletteProc.exec([script, "palette", image, tool ?? "matugen", mode ?? "dark"]);
+  }
+  Process {
+    id: paletteProc
+    stdout: StdioCollector {
+      onStreamFinished: { try { root.paletteReady(JSON.parse(this.text)) } catch (e) {} }
     }
   }
 

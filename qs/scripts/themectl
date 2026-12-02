@@ -5,6 +5,8 @@
 #   themectl list          every theme, resolved, as a json array (generates missing wallpaper palettes)
 #   themectl list-fast     same, but skips wallpaper themes that still need generating
 #   themectl show <id>     one resolved theme
+#   themectl palette <image> [tool] [mode]   generate a palette from an image (the editor uses this)
+#   themectl save <id> <json>                write a theme file to the user folder
 #   themectl apply <id>    resolve, remember it, push to kitty / hyprland / gtk / wallpaper, print it
 #   themectl current       resolved current theme (falls back to the default one)
 #   themectl externals     push the current theme to the other apps again (the shell does this on startup)
@@ -108,19 +110,20 @@ generate() { # id file
 
 # ---- resolving -----------------------------------------------------------------------------------------------------
 resolve() { # id -> {id,name,mode,source,wallpaper,colors}
-  local id="$1" file dir colors wall
+  local id="$1" file dir colors wall own
   file="$(theme_file "$id")" || { echo "themectl: no theme called '$id'" >&2; return 1; }
   dir="$(dirname "$file")"
+  own=0; [ "$dir" = "$user" ] && own=1 # lives in the user's own folder, so it's safe to overwrite
   if jq -e '.generate' "$file" >/dev/null; then
     colors="$(generate "$id" "$file")"
     wall="$(expand_path "$(jq -r '.generate.image' "$file")" "$dir")"
-    jq -n --arg id "$id" --slurpfile t "$file" --argjson c "$colors" --arg wall "$wall" \
-      '{ id: $id, name: ($t[0].name // $id), mode: ($t[0].mode // $t[0].generate.mode // "dark"), source: "generated",
+    jq -n --arg id "$id" --arg file "$file" --arg own "$own" --slurpfile t "$file" --argjson c "$colors" --arg wall "$wall" \
+      '{ id: $id, file: $file, own: ($own == "1"), name: ($t[0].name // $id), mode: ($t[0].mode // $t[0].generate.mode // "dark"), source: "generated",
          generator: ($t[0].generate.tool // "matugen"),
          wallpaper: (if ($t[0].generate.setWallpaper // true) then $wall else null end), colors: $c }'
   else
-    jq --arg id "$id" --arg dir "$dir" \
-      '{ id: $id, name: (.name // $id), mode: (.mode // "dark"), source: "manual",
+    jq --arg id "$id" --arg dir "$dir" --arg file "$file" --arg own "$own" \
+      '{ id: $id, file: $file, own: ($own == "1"), name: (.name // $id), mode: (.mode // "dark"), source: "manual",
          wallpaper: (if .wallpaper then (if (.wallpaper | startswith("/")) then .wallpaper elif (.wallpaper | startswith("~/")) then (env.HOME + "/" + (.wallpaper | ltrimstr("~/"))) else ($dir + "/" + .wallpaper) end) else null end),
          colors: .colors }' "$file"
   fi
@@ -191,6 +194,18 @@ case "${1:-}" in
     done
     printf ']\n'
     ;;
+  palette) # themectl palette <image> [tool] [mode]: a generated palette for the editor, as colors json
+    mkdir -p "$state"
+    jq -n --arg i "$(expand_path "${2:?image}" "$PWD")" --arg t "${3:-matugen}" --arg m "${4:-dark}" \
+      '{ generate: { image: $i, tool: $t, mode: $m } }' > "$state/scratch.json"
+    generate scratch "$state/scratch.json" | jq -c 'del(.ansi)'
+    ;;
+  save) # themectl save <id> <json>: writes ~/.config/quickshell-themes/<id>.json (pretty printed)
+    id="${2:?theme id}"; mkdir -p "$user"
+    case "$id" in *[!a-zA-Z0-9._-]*|"") echo "themectl: bad theme id" >&2; exit 1 ;; esac
+    jq '.' <<<"${3:?json}" > "$user/$id.json.tmp" && mv "$user/$id.json.tmp" "$user/$id.json"
+    echo "$user/$id.json"
+    ;;
   list-fast) THEMECTL_NOGEN=1 "$0" list ;; # same as list, minus wallpaper themes that haven't been generated yet
   show) resolve "${2:?theme id}" | jq -c . ;;
   apply)
@@ -208,5 +223,5 @@ case "${1:-}" in
     t="$(resolve "$(current_id)" 2>/dev/null || resolve "$default_id")"
     push_all "$t"
     ;;
-  *) sed -n '2,12p' "$0"; exit 1 ;;
+  *) sed -n '2,16p' "$0"; exit 1 ;;
 esac
