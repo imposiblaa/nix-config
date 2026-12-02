@@ -23,7 +23,7 @@ ColumnLayout {
       implicitHeight: timeText.implicitHeight + dateText.implicitHeight
 
       Layout.alignment: Qt.AlignLeft | Qt.AlignTop
-      Layout.leftMargin: 24
+      Layout.leftMargin: Theme.pad
       Layout.topMargin: 12
       Text {
         id: timeText; 
@@ -51,7 +51,7 @@ ColumnLayout {
 
     MonthDots {
       Layout.alignment: Qt.AlignTop
-      Layout.rightMargin: 24
+      Layout.rightMargin: Theme.pad
       Layout.topMargin: 18
     }
   }
@@ -59,15 +59,15 @@ ColumnLayout {
   MediaCard {
     visible: Media.player !== null
     Layout.fillWidth: true
-    Layout.leftMargin: 20
-    Layout.rightMargin: 20
+    Layout.leftMargin: Theme.pad
+    Layout.rightMargin: Theme.pad
   }
 
   RowLayout {
     Layout.fillWidth: true
-    Layout.leftMargin: 20
-    Layout.rightMargin: 16
-    Layout.bottomMargin: 14
+    Layout.leftMargin: Theme.pad - 8
+    Layout.rightMargin: Theme.pad - 8
+    Layout.bottomMargin: 12
     spacing: 4
 
     IconButton {

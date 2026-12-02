@@ -16,7 +16,15 @@ Singleton {
   readonly property int timeout: {
     if (!current) return 0;
     if (current.urgency === NotificationUrgency.Critical) return 0;
-    return current.expireTimeout > 0 ? Math.min(current.expireTimeout * 1000, 10000) : 5000;
+    // expireTimeout is in milliseconds (quickshell 0.3 passes the D-Bus value through)
+    const base = current.expireTimeout > 0 ? Math.min(current.expireTimeout, 10000) : 5000;
+    // don't let a burst hold the island for long
+    return pending > 0 ? Math.min(base, 2500) : base;
+  }
+
+  function clear() {
+    for (const n of queue) n.dismiss();
+    queue = [];
   }
 
   function remove(n) {

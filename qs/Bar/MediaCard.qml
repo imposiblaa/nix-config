@@ -22,7 +22,7 @@ RowLayout {
     implicitHeight: implicitWidth
     radius: implicitWidth / 2
     opacity: enabled ? 1 : 0.4
-    color: primary ? (btnMouse.containsMouse ? Qt.lighter(Theme.accent, 1.1) : Theme.accent)
+    color: primary ? (btnMouse.containsMouse ? Qt.lighter(Theme.bg2, 1.3) : Theme.bg2)
                    : (btnMouse.containsMouse ? Theme.bg2 : "transparent")
     Behavior on color { ColorAnimation { duration: 120 } }
 
@@ -31,7 +31,7 @@ RowLayout {
       text: btn.icon
       font.family: Theme.iconFont
       font.pixelSize: btn.primary ? 20 : 16
-      color: btn.primary ? Theme.bg0 : Theme.textSecondary
+      color: btn.primary ? Theme.accent : Theme.textSecondary
     }
 
     MouseArea {

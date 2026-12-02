@@ -16,7 +16,7 @@ ColumnLayout {
   readonly property var results: {
     const q = search.text.trim().toLowerCase();
     const apps = DesktopEntries.applications.values.filter(a => !a.noDisplay);
-    if (q === "") return apps.slice().sort((a, b) => a.name.localeCompare(b.name)).slice(0, maxResults);
+    if (q === "") return []; // just the search pill until you type
 
     const score = a => {
       const name = a.name.toLowerCase();
@@ -38,7 +38,9 @@ ColumnLayout {
 
   function launch(app) {
     if (!app) return;
-    app.execute();
+    // DesktopEntry.execute() ignores Terminal=true, so those (vim, btop, yazi...) get a terminal here
+    if (app.runInTerminal) Quickshell.execDetached({ command: ["kitty", "-e", ...app.command], workingDirectory: app.workingDirectory });
+    else app.execute();
     done();
   }
 
@@ -161,7 +163,7 @@ ColumnLayout {
     }
 
     Text {
-      visible: root.results.length === 0
+      visible: root.results.length === 0 && search.text.trim() !== ""
       Layout.alignment: Qt.AlignHCenter
       Layout.topMargin: 6
       Layout.bottomMargin: 6

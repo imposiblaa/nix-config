@@ -9,6 +9,7 @@ Item {
   anchors.top: parent.top
   anchors.horizontalCenter: parent.horizontalCenter
 
+  transformOrigin: Item.Top
   opacity: shown ? 1 : 0
   scale: shown ? 1 : 0.94
   visible: opacity > 0

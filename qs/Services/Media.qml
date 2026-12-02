@@ -8,11 +8,15 @@ Singleton {
   id: root
 
   // Prefer whatever is playing, otherwise the first player around
+  // Prefer whatever is playing; when it pauses, stay on it rather than jumping to some other idle player
+  property MprisPlayer lastActive: null
   readonly property MprisPlayer player: {
     const players = Mpris.players.values;
-    return players.find(p => p.isPlaying) ?? players[0] ?? null;
+    return players.find(p => p.isPlaying) ?? (players.includes(lastActive) ? lastActive : null) ?? players[0] ?? null;
   }
   readonly property bool playing: player?.isPlaying ?? false
+  onPlayerChanged: if (playing) lastActive = player
+  onPlayingChanged: if (playing) lastActive = player
 
   // Briefly true when the track changes, so the island can peek the new song
   property bool peeking: false

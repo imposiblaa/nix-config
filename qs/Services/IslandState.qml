@@ -22,9 +22,19 @@ Singleton {
     view = "";
   }
 
+  // Pressing the key again closes it, unless focus moved to another monitor, then it follows
   function toggle(v, screenName) {
-    if (view === v) close();
-    else open(v, screenName);
+    const target = screenName ?? Hyprland.focusedMonitor?.name ?? "";
+    if (view === v && screen === target) close();
+    else open(v, target);
+  }
+
+  // The monitor it was open on went away
+  Connections {
+    target: Quickshell
+    function onScreensChanged() {
+      if (root.view !== "" && !Quickshell.screens.some(s => s.name === root.screen)) root.close();
+    }
   }
 
   // `qs ipc call island launcher` etc, for keybinds

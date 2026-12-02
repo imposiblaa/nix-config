@@ -93,27 +93,38 @@ Rectangle {
     }
   ]
 
-  // The morph: a slightly underdamped spring so the island settles with a little give
-  Behavior on implicitWidth { SpringAnimation { spring: 4; damping: 0.38; epsilon: 0.3 } }
-  Behavior on implicitHeight { SpringAnimation { spring: 4; damping: 0.42; epsilon: 0.3 } }
+  // The morph: eased, so it stays smooth at any refresh rate (SpringAnimation steps at ~60Hz). It overshoots a touch when growing and just settles when shrinking.
+  Behavior on implicitWidth { NumberAnimation { duration: 420; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
+  Behavior on implicitHeight {
+    NumberAnimation {
+      duration: 380
+      easing.type: widgetContainer.expanded ? Easing.OutBack : Easing.OutQuint
+      easing.overshoot: 0.8
+    }
+  }
 
   // Click the pill to open the overview
   MouseArea {
     anchors.fill: parent
     enabled: widgetContainer.state === "clock" || widgetContainer.state === "track" || widgetContainer.state === "osd"
     onClicked: IslandState.toggle("overview", widgetContainer.screen.name)
+    property real wheelAcc: 0
     onWheel: event => {
-      // scroll on the pill nudges the volume
+      // scroll on the pill nudges the volume, 5% per notch (touchpads send lots of tiny events, so accumulate)
       const audio = Osd.sink?.audio;
       if (!audio) return;
+      wheelAcc += event.angleDelta.y;
+      const steps = Math.trunc(wheelAcc / 120);
+      if (steps === 0) return;
+      wheelAcc -= steps * 120;
       audio.muted = false;
-      audio.volume = Math.max(0, Math.min(1, audio.volume + (event.angleDelta.y > 0 ? 0.05 : -0.05)));
+      audio.volume = Math.max(0, Math.min(1, audio.volume + steps * 0.05));
     }
   }
 
   // Escape closes whatever is expanded
   Item {
-    focus: widgetContainer.expanded && widgetContainer.state !== "launcher"
+    focus: widgetContainer.expanded && widgetContainer.state !== "launcher" && widgetContainer.state !== "power"
     Keys.onEscapePressed: IslandState.close()
   }
 
@@ -124,53 +135,15 @@ Rectangle {
     implicitHeight: Theme.pillHeight
     implicitWidth: clockRow.implicitWidth + Theme.pillHeight
 
-    Row {
+    // Colin's clock, as is. Music shows up as the track peek and in the overview instead of reshaping this pill.
+    Item {
       id: clockRow
       anchors.centerIn: parent
-
-      // album art slides in on the left while something plays
-      Item {
-        anchors.verticalCenter: parent.verticalCenter
-        width: Media.playing ? 22 + 14 : 0
-        height: 22
-        clip: true
-        Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-
-        CoverArt {
-          width: 22
-          height: 22
-          radius: 11
-          opacity: Media.playing ? 1 : 0
-          source: Media.player?.trackArtUrl ?? ""
-          Behavior on opacity { NumberAnimation { duration: 200 } }
-        }
-      }
-
-      Item {
-        id: clockContainer
-        anchors.verticalCenter: parent.verticalCenter
-        implicitHeight: Theme.pillHeight
-        implicitWidth: clock.implicitWidth
-        Clock {
-          anchors.fill: parent
-          id: clock
-        }
-      }
-
-      // and the bars on the right
-      Item {
-        anchors.verticalCenter: parent.verticalCenter
-        width: Media.playing ? 14 + 14 : 0
-        height: 14
-        clip: true
-        Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-
-        EqBars {
-          anchors.right: parent.right
-          playing: Media.playing
-          opacity: Media.playing ? 1 : 0
-          Behavior on opacity { NumberAnimation { duration: 200 } }
-        }
+      implicitHeight: Theme.pillHeight
+      implicitWidth: clock.implicitWidth
+      Clock {
+        anchors.fill: parent
+        id: clock
       }
     }
   }

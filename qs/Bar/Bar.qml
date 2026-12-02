@@ -73,8 +73,8 @@ Scope {
         Item {
           id: wsContainer
 
-          property bool isMonFocused: Hyprland.monitorFor(panelRoot.screen).id === Hyprland.focusedMonitor.id
-          property real ws: isMonFocused ? Hyprland.focusedWorkspace.id : this.ws
+          property bool isMonFocused: Hyprland.monitorFor(panelRoot.screen)?.id === Hyprland.focusedMonitor?.id
+          property real ws: Hyprland.monitorFor(panelRoot.screen)?.activeWorkspace?.id ?? 1
           property real localWs: ((ws - 1) % 6) + 1
 
           anchors.left: parent.left

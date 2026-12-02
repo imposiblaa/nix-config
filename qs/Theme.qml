@@ -23,4 +23,5 @@ Singleton {
   // Dynamic island
   property real pillHeight: 40
   property real cardRadius: 20
+  property real pad: 20 // side padding inside expanded faces
 }

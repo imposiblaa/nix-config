@@ -15,14 +15,35 @@ ColumnLayout {
   readonly property var actions: [
     { name: "Lock",      icon: "\u{F033E}", confirm: false, cmd: ["hyprlock"] },               // 󰌾
     { name: "Sleep",     icon: "\u{F04B2}", confirm: false, cmd: ["systemctl", "suspend"] },  // 󰒲
-    { name: "Log out",   icon: "\u{F0343}", confirm: true,  cmd: ["hyprctl", "dispatch", "exit"] }, // 󰍃
+    { name: "Log out",   icon: "\u{F0343}", confirm: true,  cmd: ["hyprctl", "dispatch", "hl.dsp.exit()"] }, // 󰍃
     { name: "Restart",   icon: "\u{F0709}", confirm: true,  cmd: ["systemctl", "reboot"] },   // 󰜉
     { name: "Shut down", icon: "\u{F0425}", confirm: true,  cmd: ["systemctl", "poweroff"] }, // 󰐥
   ]
 
-  property string hovered: ""
+  property int selected: 0 // button the keyboard is on, hover moves it too
+  readonly property bool hasFocus: keys.activeFocus
 
-  onActiveChanged: { armed = ""; hovered = ""; }
+  onActiveChanged: {
+    armed = "";
+    selected = 0;
+    if (active) keys.forceActiveFocus();
+  }
+
+  // Left/right to move, enter to run (destructive ones ask twice), or a letter: l s o r p
+  Item {
+    id: keys
+    Keys.onPressed: event => {
+      const letters = { [Qt.Key_L]: 0, [Qt.Key_S]: 1, [Qt.Key_O]: 2, [Qt.Key_R]: 3, [Qt.Key_P]: 4 };
+      const n = root.actions.length;
+      if (event.key === Qt.Key_Left || event.key === Qt.Key_H) { root.selected = (root.selected + n - 1) % n; root.armed = ""; }
+      else if (event.key === Qt.Key_Right) { root.selected = (root.selected + 1) % n; root.armed = ""; }
+      else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.run(root.actions[root.selected]);
+      else if (event.key === Qt.Key_Escape) root.done();
+      else if (event.key in letters) { root.selected = letters[event.key]; root.run(root.actions[root.selected]); }
+      else return;
+      event.accepted = true;
+    }
+  }
 
   Timer {
     id: disarm
@@ -56,12 +77,14 @@ ColumnLayout {
       Rectangle {
         id: btn
         required property var modelData
+        required property int index
         readonly property bool isArmed: root.armed === modelData.name
 
         implicitWidth: 46
         implicitHeight: 46
         radius: 23
-        color: isArmed ? Theme.critical : mouse.containsMouse ? Theme.bg2 : Qt.alpha(Theme.bg2, 0.5)
+        readonly property bool isSelected: root.selected === index
+        color: isArmed ? Theme.critical : isSelected ? Theme.bg2 : Qt.alpha(Theme.bg2, 0.5)
         Behavior on color { ColorAnimation { duration: 150 } }
 
         Text {
@@ -76,7 +99,7 @@ ColumnLayout {
           id: mouse
           anchors.fill: parent
           hoverEnabled: true
-          onContainsMouseChanged: if (containsMouse) root.hovered = btn.modelData.name
+          onContainsMouseChanged: if (containsMouse) { root.selected = btn.index; root.armed = ""; }
           onClicked: root.run(btn.modelData)
         }
       }
@@ -87,8 +110,7 @@ ColumnLayout {
     Layout.alignment: Qt.AlignHCenter
     Layout.bottomMargin: 12
     text: root.armed !== "" ? "Click again to " + root.armed.toLowerCase()
-        : root.hovered !== "" ? root.hovered
-        : "Power"
+        : root.actions[root.selected].name
     font.family: Theme.font
     font.pixelSize: 12
     color: root.armed !== "" ? Theme.critical : Theme.textSecondary

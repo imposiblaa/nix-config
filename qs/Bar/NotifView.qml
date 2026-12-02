@@ -36,7 +36,7 @@ Item {
     from: 1
     to: 0
     duration: Notifs.timeout
-    paused: running && mouse.containsMouse
+    paused: running && hover.hovered
     onFinished: root.notif?.expire()
   }
 
@@ -46,6 +46,16 @@ Item {
     if (shown && notif && Notifs.timeout > 0) countdown.start();
   }
   onNotifChanged: restartCountdown()
+
+  // apps can replace a notification in place (progress, now playing), give the update a fresh timer
+  Connections {
+    target: root.notif
+    function onSummaryChanged() { root.restartCountdown() }
+    function onBodyChanged() { root.restartCountdown() }
+  }
+
+  // hover is tracked on the whole card, action buttons included
+  HoverHandler { id: hover }
   onShownChanged: restartCountdown()
 
   MouseArea {
@@ -57,6 +67,7 @@ Item {
       if (!root.notif) return;
       const def = root.notif.actions.find(a => a.identifier === "default");
       if (event.button === Qt.LeftButton && def) def.invoke();
+      else if (event.button === Qt.MiddleButton) Notifs.clear();
       else root.notif.dismiss();
     }
   }
