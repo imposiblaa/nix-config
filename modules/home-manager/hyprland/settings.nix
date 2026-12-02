@@ -113,7 +113,6 @@
         hl.exec_cmd("systemctl --user restart hyprpaper.service")
         hl.exec_cmd("qs")
         hl.exec_cmd("hyprpaper")
-        hl.exec_cmd("mako")
         hl.exec_cmd("hypridle")
         hl.exec_cmd("nm-applet --indicator")
       end)
@@ -122,7 +121,9 @@
 
       -- Applications
       hl.bind(mod .. " + Return", hl.dsp.exec_cmd("kitty"))
-      hl.bind(mod .. " + R",      hl.dsp.exec_cmd("wofi --show drun"))
+      hl.bind(mod .. " + R",      hl.dsp.exec_cmd("qs ipc call island launcher"))
+      hl.bind(mod .. " + Space",  hl.dsp.exec_cmd("qs ipc call island overview"))
+      hl.bind(mod .. " + X",      hl.dsp.exec_cmd("qs ipc call island power"))
       hl.bind(mod .. " + E",      hl.dsp.exec_cmd("kitty -e yazi"))
       hl.bind(mod .. " + B",      hl.dsp.exec_cmd("brave"))
       hl.bind(mod .. " + Escape", hl.dsp.exec_cmd("hyprlock"))
@@ -165,12 +166,12 @@
       hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"),        { locked = true })
       hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"),    { locked = true })
 
-      -- Volume and brightness (repeating)
-      hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("swayosd-client --output-volume raise"),       { repeating = true, locked = true })
-      hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd("swayosd-client --output-volume lower"),       { repeating = true, locked = true })
-      hl.bind("XF86AudioMute",         hl.dsp.exec_cmd("swayosd-client --output-volume mute-toggle"), { locked = true })
-      hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("swayosd-client --brightness raise"),          { repeating = true, locked = true })
-      hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("swayosd-client --brightness lower"),          { repeating = true, locked = true })
+      -- Volume and brightness (repeating). The island shows the OSD: volume is picked up from pipewire, brightness goes through its ipc.
+      hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { repeating = true, locked = true })
+      hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { repeating = true, locked = true })
+      hl.bind("XF86AudioMute",         hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true })
+      hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("qs ipc call brightness up"),                      { repeating = true, locked = true })
+      hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("qs ipc call brightness down"),                    { repeating = true, locked = true })
 
       -- Resize (repeating)
       hl.bind(mod .. " + ALT + H", hl.dsp.window.resize({ x = -30, y = 0,   relative = true }), { repeating = true })

@@ -10,8 +10,6 @@
     grim
     slurp
     grimblast
-    # Notifications
-    mako
     # Lock / idle
     hyprlock
     hypridle
@@ -29,24 +27,7 @@
     btop
     # File manager
     yazi
-    # OSD for volume/brightness
-    swayosd
   ];
-
-  services.mako = {
-    enable = true;
-    settings = {
-      default-timeout = 5000;
-      border-radius = 8;
-      border-size = 2;
-      padding = "12,16";
-      margin = "8";
-      max-icon-size = 48;
-      sort = "-time";
-      layer = "overlay";
-      anchor = "top-right";
-    };
-  };
 
   services.hypridle = {
     enable = true;
@@ -76,23 +57,4 @@
   };
 
   programs.hyprlock.enable = true;
-
-  systemd.user.services.swayosd-server = {
-    Unit = {
-      Description = "SwayOSD Server";
-      PartOf = ["graphical-session.target"];
-      After = ["graphical-session.target"];
-    };
-    Service = {
-      ExecStart = "${pkgs.swayosd}/bin/swayosd-server";
-      Restart = "on-failure";
-      RestartSec = "3";
-      # Hyprland defaults to wayland-1; must be explicit since systemd user
-      # services don't inherit WAYLAND_DISPLAY from the compositor environment.
-      Environment = "WAYLAND_DISPLAY=wayland-1";
-    };
-    Install = {
-      WantedBy = ["graphical-session.target"];
-    };
-  };
 }
