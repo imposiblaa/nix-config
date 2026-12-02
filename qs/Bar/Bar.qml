@@ -55,7 +55,7 @@ Scope {
         }
         margins.top: 12
         exclusionMode: ExclusionMode.Ignore // sit at the very top, not below the main bar's reserved space
-        implicitHeight: 400
+        implicitHeight: 560
         color: "transparent"
         visible: overlayIsland.opacity > 0.001
 
@@ -77,7 +77,7 @@ Scope {
       }
 
       exclusiveZone: 40
-      implicitHeight: 400
+      implicitHeight: 560
 
       mask: Region {
         item: widgetContainer
