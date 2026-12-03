@@ -16,6 +16,10 @@
     hyprland.url = "github:hyprwm/Hyprland";
     hyprsplit = {
       url = "github:shezdy/hyprsplit";
+      # Only its init.lua is read today; without these it pulled in a second
+      # copy of Hyprland and of nixpkgs into flake.lock.
+      inputs.hyprland.follows = "hyprland";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
 
     quickshell = {
