@@ -26,5 +26,16 @@ in {
     # this system was built from, so they don't download a different one.
     registry = lib.mapAttrs (_: flake: {inherit flake;}) flakeInputs;
     nixPath = lib.mapAttrsToList (n: _: "${n}=flake:${n}") flakeInputs;
+
+    # Delete old generations and unused store paths once a week, so the disk
+    # and the boot menu don't fill up. Generations from the last 14 days stay,
+    # so recent rollbacks still work.
+    gc = {
+      automatic = true;
+      dates = "weekly";
+      options = "--delete-older-than 14d";
+    };
+    # Deduplicate identical files in /nix/store (hard links), also weekly.
+    optimise.automatic = true;
   };
 }
