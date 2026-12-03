@@ -3,8 +3,12 @@
 # nvidia-persistenced is ignored: gpu-to-vm stops it itself.
 
 nodes=()
-for n in "$DEVFS"/nvidia* "$DEVFS/dri/by-path/pci-$GPU-card" "$DEVFS/dri/by-path/pci-$GPU-render"; do
-  [[ -e "$n" ]] && nodes+=("$n")
+candidates=("$DEVFS"/nvidia* "$DEVFS/dri/by-path/pci-$GPU-card" "$DEVFS/dri/by-path/pci-$GPU-render")
+for d in "$DEV"/drm/card* "$DEV"/drm/renderD*; do
+  if [[ -e "$d" ]]; then candidates+=("$DEVFS/dri/$(basename "$d")"); fi
+done
+for n in "${candidates[@]}"; do
+  if [[ -e "$n" ]]; then nodes+=("$n"); fi
 done
 
 if [[ ${#nodes[@]} -eq 0 ]]; then
@@ -22,7 +26,7 @@ for pid in "${pids[@]}"; do
     printf '%-8s %-12s %s\n' PID USER COMMAND
     found=1
   fi
-  ps -ww -o pid=,user=,args= -p "$pid" | awk '{printf "%-8s %-12s ", $1, $2; $1=$2=""; sub(/^  /,""); print}'
+  { ps -ww -o pid=,user=,args= -p "$pid" || true; } | awk '{printf "%-8s %-12s ", $1, $2; $1=$2=""; sub(/^  /,""); print}'
 done
 
 if [[ $found -eq 0 ]]; then

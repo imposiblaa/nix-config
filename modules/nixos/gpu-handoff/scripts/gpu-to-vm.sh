@@ -7,6 +7,7 @@
 # rather than blocking, so every failure here is safe.
 
 need_root
+take_lock
 kill_holders=0
 [[ "${1:-}" == "--kill" ]] && kill_holders=1
 
@@ -15,6 +16,9 @@ kill_holders=0
 restore_host() {
   log "rolling back to the host driver"
   load_nvidia_stack || log "rollback: could not reload the NVIDIA modules"
+  for node in "$DEV"/drm/card* "$DEV"/drm/renderD*; do
+    if [[ -e "$node" ]]; then udevadm trigger --action=add "$node" || true; fi
+  done
   start_nvidia_services
 }
 
@@ -48,7 +52,7 @@ if module_loaded nvidia; then
 
   # 3. Ask compositors (Aquamarine, KWin, Niri…) to drop the NVIDIA DRM nodes.
   for node in "$DEV"/drm/card* "$DEV"/drm/renderD*; do
-    [[ -e "$node" ]] && udevadm trigger --action=remove "$node"
+    if [[ -e "$node" ]]; then udevadm trigger --action=remove "$node"; fi
   done
   udevadm settle --timeout=5 || true
 
@@ -75,9 +79,9 @@ fi
 drv=$(driver_of)
 [[ "$drv" == none ]] || die "Driver '$drv' is still bound after unloading; refusing to force-unbind it."
 
-modprobe vfio-pci
+modprobe vfio-pci || die "Could not load vfio-pci."
 echo vfio-pci > "$DEV/driver_override"
-echo "$GPU" > "$SYSFS/bus/pci/drivers_probe"
+echo "$GPU" > "$SYSFS/bus/pci/drivers_probe" || die "vfio-pci refused the RTX 4070 (see dmesg)."
 
 for _ in $(seq 1 20); do
   [[ "$(driver_of)" == vfio-pci ]] && break
@@ -85,6 +89,8 @@ for _ in $(seq 1 20); do
 done
 drv=$(driver_of)
 [[ "$drv" == vfio-pci ]] || die "vfio-pci did not bind (driver: $drv)."
+# Let vfio-pci power the idle GPU off (D3cold) after the VM: gpu-to-host's clean reset.
+echo auto > "$DEV/power/control" 2>/dev/null || true
 
 log "RTX 4070 is on vfio-pci (IOMMU group $(iommu_group))"
 notify normal "Handed to the Windows VM."

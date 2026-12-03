@@ -11,6 +11,8 @@
 <domain type='kvm' xmlns:qemu='http://libvirt.org/schemas/domain/qemu/1.0'>
   <name>win11</name>
   <title>Windows 11 (RTX 4070 passthrough)</title>
+  <!-- CHECK `free -g`: VFIO pins all of this in host RAM for the VM's
+       lifetime. 16 GiB needs a 32 GB laptop; on 16 GB use 8. -->
   <memory unit='GiB'>16</memory>
   <currentMemory unit='GiB'>16</currentMemory>
   <memoryBacking>
@@ -42,7 +44,9 @@
     <type arch='x86_64' machine='q35'>hvm</type>
     <firmware>
       <feature enabled='yes' name='secure-boot'/>
-      <feature enabled='yes' name='enrolled-keys'/>
+      <!-- No enrolled-keys: the only firmware descriptors on NixOS are QEMU's,
+           and none has Microsoft keys enrolled, so requiring them makes the
+           VM fail to start. Secure Boot capable is what Windows 11 checks. -->
     </firmware>
     <loader secure='yes'/>
     <boot dev='cdrom'/>
@@ -153,8 +157,10 @@
 
     <!-- SPICE: setup console, plus keyboard/mouse, clipboard and audio for
          Looking Glass B7. -->
-    <graphics type='spice' autoport='yes'>
-      <listen type='none'/>
+    <!-- Looking Glass's client connects to SPICE at 127.0.0.1:5900 by default;
+         listen type='none' would leave it no socket at all. -->
+    <graphics type='spice' port='5900' autoport='no'>
+      <listen type='address' address='127.0.0.1'/>
       <image compression='off'/>
       <gl enable='no'/>
     </graphics>

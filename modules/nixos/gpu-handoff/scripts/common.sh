@@ -10,6 +10,14 @@ DEVFS="${GPU_HANDOFF_DEVFS:-/dev}"
 
 DEV="$SYSFS/bus/pci/devices/$GPU"
 TAG="gpu-handoff"
+LOCK="${GPU_HANDOFF_LOCK:-/run/gpu-handoff.lock}"
+
+# gpu-to-vm and gpu-to-host never run at once (the release/end hook starts
+# gpu-to-host asynchronously; a VM started again meanwhile must wait for it).
+take_lock() {
+  exec {lock_fd}>"$LOCK"
+  flock -w 180 "$lock_fd" || die "Another GPU switch is still running; try again in a minute."
+}
 
 log() {
   echo "$TAG: $*" >&2
@@ -23,7 +31,7 @@ notify() {
   local uid
   uid=$(id -u "$DESKTOP_USER" 2>/dev/null) || return 0
   [[ -S "/run/user/$uid/bus" ]] || return 0
-  runuser -u "$DESKTOP_USER" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+  timeout 5 runuser -u "$DESKTOP_USER" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
     notify-send -a "GPU handoff" -u "$urgency" "RTX 4070" "$*" 2>/dev/null || true
 }
 
@@ -88,5 +96,5 @@ load_nvidia_stack() {
 
 # Pass when the host NVIDIA driver answers within HEALTH_TIMEOUT seconds.
 nvidia_healthy() {
-  timeout "$HEALTH_TIMEOUT" nvidia-smi -L 2>/dev/null | grep -q '^GPU '
+  timeout "$HEALTH_TIMEOUT" nvidia-smi -L 2>/dev/null | grep '^GPU ' >/dev/null
 }
