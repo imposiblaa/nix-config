@@ -45,6 +45,13 @@
   libvirt-hook = mkScript "libvirt-hook" [gpu-to-vm gpu-to-host];
 
   mesaEgl = "/run/opengl-driver/share/glvnd/egl_vendor.d/50_mesa.json";
+
+  # Guest ACPI table: battery, AC adapter, and the GPU's _ROM method.
+  ssdt = pkgs.runCommand "ssdt-xps9530-nvidia.aml" {nativeBuildInputs = [pkgs.acpica-tools];} ''
+    cp ${./vm/ssdt-xps9530-nvidia.asl} ssdt.asl
+    iasl -ve -p ssdt ssdt.asl
+    cp ssdt.aml $out
+  '';
 in {
   options.chip.gpuHandoff = {
     enable = lib.mkEnableOption "handing the NVIDIA dGPU between the host and a Windows VM";
@@ -137,6 +144,9 @@ in {
       HEALTH_TIMEOUT=30
     '';
 
+    environment.etc."gpu-handoff/ssdt-xps9530-nvidia.aml".source = ssdt;
+    environment.etc."gpu-handoff/win11.xml".source = ./vm/win11.xml;
+
     environment.systemPackages =
       [gpu-holders gpu-to-vm gpu-to-host gpu-status nv]
       ++ lib.optional cfg.lookingGlass.enable cfg.lookingGlass.package;
@@ -166,7 +176,14 @@ in {
     programs.virt-manager.enable = true;
     users.users.${cfg.user}.extraGroups = ["libvirtd" "kvm"];
 
-    systemd.tmpfiles.rules = lib.optional cfg.lookingGlass.enable
+    systemd.tmpfiles.rules =
+      [
+        # Put your vBIOS dump here as rtx4070-xps9530.rom (see vm/README.md).
+        "d /var/lib/libvirt/vbios 0755 root root -"
+        "d /var/lib/libvirt/images 0711 root root -"
+        "L+ /var/lib/libvirt/images/virtio-win.iso - - - - ${pkgs.virtio-win.src}"
+      ]
+      ++ lib.optional cfg.lookingGlass.enable
       "f /dev/shm/looking-glass 0660 ${cfg.user} qemu-libvirtd -";
 
     # Fallback boot entry: vfio-pci claims the dGPU before nvidia can, for when
