@@ -66,6 +66,13 @@
     packages = forAllSystems (system: import ./pkgs nixpkgs.legacyPackages.${system});
     # `nix fmt` formats every .nix file
     formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.alejandra);
+    # `nix develop` gives a shell with the tools for working on this repo
+    devShells = forAllSystems (system: {
+      default = import ./shell.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        home-manager = home-manager.packages.${system}.default;
+      };
+    });
     overlays = import ./overlays {inherit inputs;};
 
     # sudo nixos-rebuild switch --flake .#Chip
