@@ -49,7 +49,7 @@ Rectangle {
   readonly property bool big: state !== "clock" && state !== "hidden" && state !== "track" && state !== "osd"
   property real bigness: big ? 1 : 0
   Behavior on bigness { NumberAnimation { duration: Theme.animMorph; easing.type: Easing.OutCubic } }
-  color: Qt.alpha(Theme.bg0, 0.9)
+  color: Qt.alpha(Theme.bg0, 0.8)
   border.width: 1
   border.color: Qt.alpha(Theme.muted, 0.38 * bigness)
 
