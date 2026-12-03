@@ -110,7 +110,9 @@
 
       -- Blur behind the island (both island windows, pill and expanded). ignore_alpha 0.3 skips the fully transparent rest of those
       -- windows, so only the island shape itself blurs. Needs decoration.blur, which is on.
-      hl.layer_rule({ name = "island-blur", match = { namespace = "^island" }, blur = true, ignore_alpha = 0.3 })
+      -- no_anim: the shell animates the island itself; Hyprland's own layer animations (scaling a surface when it resizes or maps)
+      -- made the bar wobble and the island look like it kept growing after its morph.
+      hl.layer_rule({ name = "island-blur", match = { namespace = "^island" }, blur = true, ignore_alpha = 0.3, no_anim = true })
 
       -- Autostart
       hl.on("hyprland.start", function()

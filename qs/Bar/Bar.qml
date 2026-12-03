@@ -73,13 +73,15 @@ Scope {
 
       exclusiveZone: 40
 
-      // Click-away to close. While a face is open this window grows to the full screen height and takes input everywhere, and a
+      // Click-away to close. While a face is open this (screen-tall) window takes input everywhere, and a
       // click that lands outside the island hits `clickAway` (below everything else) and closes it. It has to be this window:
       // while it holds exclusive keyboard focus (needed for typing in the launcher), Hyprland sends the pointer only to it, so
       // a separate catcher window never saw the click. Collapsed, only the island and the bar's icons take input, so the
       // rest of the screen stays clickable. The exclusive zone stays 40 either way, so windows don't move.
       readonly property bool open: widgetContainer.expanded
-      implicitHeight: open ? Math.max(560, panelRoot.screen.height - 12) : 560
+      // Always full height, never resized: resizing the surface on open made Hyprland briefly stretch the old frame,
+      // so the whole bar jiggled. Only the input region changes when the island opens.
+      implicitHeight: Math.max(560, panelRoot.screen.height - 12)
       mask: open ? fullMask : islandMask
 
       property Region islandMask: Region {
