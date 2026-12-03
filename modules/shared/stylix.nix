@@ -1,3 +1,5 @@
+# The theme (Stylix). Imported by both the NixOS host and home-manager, so the
+# wallpaper, colors, fonts and cursor are set in one place for both.
 {pkgs, ...}: {
   stylix = {
     enable = true;
@@ -22,8 +24,5 @@
         name = "JetBrainsMono Nerd Font Mono";
       };
     };
-
-    homeManagerIntegration.autoImport = true;
-    homeManagerIntegration.followSystem = true;
   };
 }
