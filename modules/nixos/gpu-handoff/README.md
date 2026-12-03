@@ -65,9 +65,9 @@ skip the GPU unless `gpu-status` says `nvidia`.
    Intel either way.
 3. **No sleep while the VM runs.** The hook holds a sleep and lid-switch inhibitor.
    (`systemd-inhibit --list` shows it; the hook logs if it didn't start.)
+4. **Shut Windows down cleanly.** A forced stop is what leaves the GPU dirty.
 5. **One switch at a time.** `gpu-to-vm` and `gpu-to-host` share a lock, so starting
    the VM again while the GPU is still on its way back waits instead of racing it.
-4. **Shut Windows down cleanly.** A forced stop is what leaves the GPU dirty.
 
 ## Test plan
 
