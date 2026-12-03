@@ -108,9 +108,9 @@
       hl.animation({ leaf = "workspaces",       enabled = true, speed = 6,   bezier = "overshot",  style = "slide" })
       hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 6,   bezier = "overshot",  style = "slidevert" })
 
-      -- Blur behind the expanded island. Matches the island layers by namespace; ignore_alpha 0.95 means only the opaque (expanded)
-      -- island is blurred, the small translucent pill is left as is. Needs decoration.blur, which is on.
-      hl.layer_rule({ name = "island-blur", match = { namespace = "^island" }, blur = true, ignore_alpha = 0.95 })
+      -- Blur behind the island (both island windows, pill and expanded). ignore_alpha 0.3 skips the fully transparent rest of those
+      -- windows, so only the island shape itself blurs. Needs decoration.blur, which is on.
+      hl.layer_rule({ name = "island-blur", match = { namespace = "^island" }, blur = true, ignore_alpha = 0.3 })
 
       -- Autostart
       hl.on("hyprland.start", function()

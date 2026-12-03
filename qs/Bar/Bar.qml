@@ -37,47 +37,43 @@ Scope {
       // the island needs the keyboard while it's open (launcher, escape); clicking anywhere else closes it
       WlrLayershell.keyboardFocus: widgetContainer.expanded ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-      // Click-away to close. The grab is armed a moment after the island opens: activated while keyboard focus is still on
-      // the previous window (the island's surface only gets it a few ms later), Hyprland treats it as already outside and
-      // clears it at once, which closed the island right after the morph started. If it still clears early, re-arm it a few
-      // times, then stop using it (escape and the keys still close the island).
-      HyprlandFocusGrab {
-        id: grab
-        windows: [panelRoot]
-        active: false
-        property double armedAt: 0
-        property int earlyClears: 0
-        property bool broken: false
+      // Click-away to close: while any face is open, a screen-sized transparent catcher sits behind the island and closes it on a click.
+      // Its input region is the whole screen minus the island, so the island itself stays clickable and, when nothing is open,
+      // the window is hidden and blocks nothing. (Hyprland's focus grab was unreliable here and is not used.)
+      PanelWindow {
+        id: catcher
+        screen: panelRoot.screen
+        visible: IslandState.view !== ""
+        anchors { top: true; bottom: true; left: true; right: true }
+        exclusionMode: ExclusionMode.Ignore
+        color: "transparent"
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.namespace: "qs-catcher"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-        onCleared: {
-          const age = Date.now() - armedAt;
-          IslandState.log("focus grab cleared " + age + "ms after arming");
-          if (age < 400) {
-            earlyClears++;
-            if (earlyClears >= 3) { broken = true; IslandState.log("focus grab keeps clearing early, giving up on it"); }
-            else armTimer.restart();
-          } else {
-            IslandState.close("click outside");
+        // island rectangle in this window's coordinates (it is centered at the top, 12px down)
+        readonly property real holeW: widgetContainer.width
+        readonly property real holeH: widgetContainer.height
+        readonly property real holeX: (width - holeW) / 2
+
+        mask: Region {
+          x: 0
+          y: 0
+          width: catcher.width
+          height: catcher.height
+          Region {
+            intersection: Intersection.Subtract
+            x: catcher.holeX
+            y: panelRoot.margins.top
+            width: catcher.holeW
+            height: catcher.holeH
           }
         }
-      }
 
-      Timer {
-        id: armTimer
-        interval: 300
-        onTriggered: {
-          if (!widgetContainer.expanded || grab.broken) return;
-          grab.armedAt = Date.now();
-          grab.active = true;
-          IslandState.log("focus grab armed");
-        }
-      }
-
-      Connections {
-        target: widgetContainer
-        function onExpandedChanged() {
-          if (widgetContainer.expanded) { grab.earlyClears = 0; armTimer.restart(); }
-          else { armTimer.stop(); grab.active = false; }
+        MouseArea {
+          anchors.fill: parent
+          acceptedButtons: Qt.AllButtons
+          onPressed: IslandState.close("click outside")
         }
       }
 

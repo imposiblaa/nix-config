@@ -44,13 +44,12 @@ Rectangle {
   radius: Math.min(this.height / 2, Theme.cardRadius)
   clip: true
 
-  // Beyond the small pill (notifications, overview, launcher...) the island turns more opaque and darker with a thin border,
-  // so it stands apart from whatever is behind it. Hyprland blurs behind it (layer rule in hyprland/settings.nix, matched on the
-  // namespace and on that higher alpha, so the small pill is left alone).
+  // Beyond the small pill (notifications, overview, launcher...) the island gets a thin border, so it stands apart from whatever
+  // is behind it; the fill stays the pill's. Hyprland blurs behind it (layer rule in hyprland/settings.nix).
   readonly property bool big: state !== "clock" && state !== "hidden" && state !== "track" && state !== "osd"
   property real bigness: big ? 1 : 0
   Behavior on bigness { NumberAnimation { duration: Theme.animMorph; easing.type: Easing.OutCubic } }
-  color: Qt.alpha(Qt.darker(Theme.bg0, 1 + 0.18 * bigness), 0.9 + 0.08 * bigness)
+  color: Qt.alpha(Theme.bg0, 0.9)
   border.width: 1
   border.color: Qt.alpha(Theme.muted, 0.38 * bigness)
 
