@@ -1,11 +1,15 @@
-{pkgs, pkgs-unstable, inputs, ...}: {
+{
+  pkgs,
+  inputs,
+  ...
+}: {
   wayland.windowManager.hyprland = {
     enable = true;
-    package = inputs.hyprland.packages.${pkgs.system}.hyprland;
+    package = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
     configType = "lua";
 
     plugins = [
-      pkgs-unstable.hyprlandPlugins.hyprsplit
+      pkgs.unstable.hyprlandPlugins.hyprsplit
     ];
 
     settings = {

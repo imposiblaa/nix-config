@@ -27,7 +27,6 @@
   outputs = {
     self,
     nixpkgs,
-    nixpkgs-unstable,
     home-manager,
     stylix,
     ...
@@ -43,7 +42,6 @@
     forAllSystems = nixpkgs.lib.genAttrs systems;
     system = "x86_64-linux";
     pkgs = nixpkgs.legacyPackages.${system};
-    pkgs-unstable = nixpkgs-unstable.legacyPackages.${system};
   in {
     # Your custom packages
     packages = forAllSystems (system: import ./pkgs nixpkgs.legacyPackages.${system});
@@ -69,7 +67,7 @@
     homeConfigurations = {
       "cn@Chip" = home-manager.lib.homeManagerConfiguration {
         inherit pkgs;
-        extraSpecialArgs = {inherit inputs pkgs-unstable;};
+        extraSpecialArgs = {inherit inputs;};
         modules = [
           stylix.homeModules.stylix
           ./home-manager/home.nix
