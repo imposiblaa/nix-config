@@ -1,105 +1,95 @@
 {
-  description = "Your new nix config";
+  description = "Colin's NixOS and home-manager configs";
 
   inputs = {
-    # Nixpkgs
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
-    # You can access packages and modules from different nixpkgs revs
-    # at the same time. Here's an working example:
+    # Newer packages when needed, as pkgs.unstable.<name> (see overlays/default.nix)
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
-    # Also see the 'unstable-packages' overlay at 'overlays/default.nix'.
 
-    # Home manager
-    home-manager.url = "github:nix-community/home-manager/release-26.05";
-    home-manager.inputs.nixpkgs.follows = "nixpkgs";
+    home-manager = {
+      url = "github:nix-community/home-manager/release-26.05";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
+    # Hyprland keeps its own nixpkgs on purpose: its binary cache
+    # (hyprland.cachix.org) only has builds made with that nixpkgs.
     hyprland.url = "github:hyprwm/Hyprland";
-    hyprsplit.url = "github:shezdy/hyprsplit";
+    hyprsplit = {
+      url = "github:shezdy/hyprsplit";
+      # Only its init.lua is read today; without these it pulled in a second
+      # copy of Hyprland and of nixpkgs into flake.lock.
+      inputs.hyprland.follows = "hyprland";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
     quickshell = {
       url = "git+https://git.outfoxxed.me/outfoxxed/quickshell";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    stylix.url = "github:danth/stylix/release-26.05";
+    stylix = {
+      url = "github:danth/stylix/release-26.05";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = {
     self,
     nixpkgs,
-    nixpkgs-unstable,
     home-manager,
     stylix,
     ...
   } @ inputs: let
-    # Supported systems for your flake packages, shell, etc.
-    systems = [
-      "aarch64-linux"
-      "i686-linux"
-      "x86_64-linux"
-      "aarch64-darwin"
-      "x86_64-darwin"
-    ];
+    # Systems the per-system outputs (packages, formatter, devShells) are made for.
+    # aarch64 is here for an ARM server, such as an Oracle Cloud VPS.
+    systems = ["x86_64-linux" "aarch64-linux"];
     forAllSystems = nixpkgs.lib.genAttrs systems;
-    system = "x86_64-linux";
-    pkgs = nixpkgs.legacyPackages.${system};
-    pkgs-unstable = nixpkgs-unstable.legacyPackages.${system};
-  in {
-    # Your custom packages
-    packages = forAllSystems (system: import ./pkgs nixpkgs.legacyPackages.${system});
-    formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.alejandra);
-    overlays = import ./overlays {inherit inputs;};
-    nixosModules = import ./modules/nixos;
-    homeManagerModules = import ./modules/home-manager;
 
-    # NixOS configuration entrypoint
-    # Available through 'nixos-rebuild --flake .#Chip' (needs sudo)
-    nixosConfigurations = {
-      Chip = nixpkgs.lib.nixosSystem {
+    # One NixOS machine, configured in hosts/<dir>/configuration.nix.
+    mkHost = dir:
+      nixpkgs.lib.nixosSystem {
         specialArgs = {inherit inputs;};
         modules = [
           stylix.nixosModules.stylix
-          ./nixos/configuration.nix
+          ./hosts/${dir}/configuration.nix
         ];
       };
-    };
 
-    # Standalone home-manager entrypoint
-    # Run WITHOUT sudo: home-manager switch --flake .#cn@Chip
-    homeConfigurations = {
-      "cn@Chip" = home-manager.lib.homeManagerConfiguration {
-        inherit pkgs;
-        extraSpecialArgs = {inherit inputs pkgs-unstable;};
+    # One user's standalone home-manager config, in hosts/<dir>/home.nix.
+    mkHome = {
+      dir,
+      system ? "x86_64-linux",
+    }:
+      home-manager.lib.homeManagerConfiguration {
+        pkgs = nixpkgs.legacyPackages.${system};
+        extraSpecialArgs = {inherit inputs;};
         modules = [
           stylix.homeModules.stylix
-          ./home-manager/home.nix
-          # Stylix config for standalone HM (mirrors nixos/stylix.nix)
-          {
-            stylix = {
-              enable = true;
-              image = ./wallpaper1.png;
-              base16Scheme = "${pkgs.base16-schemes}/share/themes/gruvbox-dark.yaml";
-              imageScalingMode = "fill";
-              opacity = {
-                applications = 0.9;
-                terminal = 0.8;
-                popups = 0.9;
-              };
-              cursor = {
-                package = pkgs.bibata-cursors;
-                name = "Bibata-Modern-Classic";
-                size = 24;
-              };
-              fonts = {
-                monospace = {
-                  package = pkgs.nerd-fonts.jetbrains-mono;
-                  name = "JetBrainsMono Nerd Font Mono";
-                };
-              };
-            };
-          }
+          ./hosts/${dir}/home.nix
         ];
       };
+  in {
+    # Custom packages from ./pkgs: `nix build .#<name>`
+    packages = forAllSystems (system: import ./pkgs nixpkgs.legacyPackages.${system});
+    # `nix fmt` formats every .nix file
+    formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.alejandra);
+    # `nix develop` gives a shell with the tools for working on this repo
+    devShells = forAllSystems (system: {
+      default = import ./shell.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        home-manager = home-manager.packages.${system}.default;
+      };
+    });
+    overlays = import ./overlays {inherit inputs;};
+
+    # sudo nixos-rebuild switch --flake .#Chip
+    nixosConfigurations = {
+      Chip = mkHost "chip";
+    };
+
+    # home-manager switch --flake .#cn@Chip  (no sudo)
+    homeConfigurations = {
+      "cn@Chip" = mkHome {dir = "chip";};
     };
   };
 }

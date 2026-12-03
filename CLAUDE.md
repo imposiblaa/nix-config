@@ -15,6 +15,12 @@ home-manager switch --flake .#cn@Chip
 
 # Format nix files
 nix fmt
+
+# Shell with home-manager, alejandra, nixd, nvd
+nix develop
+
+# Check that everything evaluates
+nix flake check
 ```
 
 The formatter is `alejandra` (configured in flake.nix). There are no tests or linters configured.
@@ -23,20 +29,23 @@ AGS changes are deployed via `hmrebuild.sh` — Home Manager copies `ags/` to `~
 
 ## Architecture
 
-This is a NixOS + Home Manager flake for a single host (`Chip`) and user (`cn`). The desktop environment is Hyprland with an AGS v2 (Astal) status bar.
+This is a NixOS + Home Manager flake, laid out per host. Today there is one host (`Chip`, the laptop) and user (`cn`). The desktop environment is Hyprland with an AGS v2 (Astal) status bar.
 
 ### Flake Structure
 
-- `flake.nix` — Entry point. Defines `nixosConfigurations.Chip` and `homeConfigurations."cn@Chip"`. Both apply Stylix for theming.
-- `nixos/configuration.nix` — System-level config. Imports Home Manager as a NixOS module, so `sudo nixos-rebuild` also rebuilds the home config.
-- `home-manager/home.nix` — User-level config. Imports modules from `modules/home-manager/`.
-- `modules/nixos/` — System modules: nvidia, hyprland (session), stylix, vim.
-- `modules/home-manager/` — User modules: hyprland (keybinds/settings), ags, vscode, freecad.
+- `flake.nix` — Entry point. `mkHost "<dir>"` builds `nixosConfigurations.<Name>` from `hosts/<dir>/configuration.nix`; `mkHome {dir = "<dir>";}` builds `homeConfigurations."<user>@<Name>"` from `hosts/<dir>/home.nix`. Stylix's module is added to both.
+- `hosts/chip/` — Everything specific to the laptop: `configuration.nix` (system), `hardware-configuration.nix` (generated), `home.nix` (user). Home Manager runs **standalone**, not as a NixOS module, so `nixos-rebuild` does not rebuild the home config; run both (`./update.sh`).
+- `modules/nixos/` — System modules: `nix.nix` (Nix settings, gc), nvidia, hyprland (session + binary cache), vim, eduroam.
+- `modules/home-manager/` — User modules: `hyprland/` (keybinds/settings/services), ags, vscode, freecad, qs.
+- `modules/shared/` — Modules imported by both NixOS and Home Manager: `nixpkgs.nix` (overlays, allowUnfree) and `stylix.nix` (the theme). Change the wallpaper or color scheme here, once.
 - `overlays/default.nix` — Exposes custom packages (`pkgs/`) and `pkgs.unstable` from nixpkgs-unstable.
+- `shell.nix` — The `nix develop` shell.
+
+To add a host: create `hosts/<dir>/` with its `configuration.nix` (import `../../modules/shared/nixpkgs.nix`, `../../modules/nixos/nix.nix` and whatever else it needs) and `hardware-configuration.nix`, then add `<Name> = mkHost "<dir>";` in flake.nix.
 
 ### Theming
 
-Stylix with gruvbox-dark-hard base16 scheme. It auto-themes most apps (hyprland, kitty, waybar, wofi, mako, hyprlock). AGS is **not** auto-themed — instead, `modules/home-manager/ags.nix` generates `_colors.scss` from Stylix's base16 palette and writes it to `~/.config/ags/_colors.scss`. AGS styles import this file. VSCode is explicitly excluded from Stylix theming.
+Stylix with the gruvbox-dark base16 scheme, configured once in `modules/shared/stylix.nix`. It auto-themes most apps (hyprland, kitty, waybar, wofi, mako, hyprlock). AGS is **not** auto-themed — instead, `modules/home-manager/ags.nix` generates `_colors.scss` from Stylix's base16 palette and writes it to `~/.config/ags/_colors.scss`. AGS styles import this file. VSCode is explicitly excluded from Stylix theming.
 
 ### AGS Bar (ags/)
 
@@ -55,7 +64,7 @@ When testing AGS it is acceptable to run directly on the pre-home-manager files 
 
 Split across two files:
 - `modules/nixos/hyprland.nix` — Enables the Hyprland session at the system level.
-- `modules/home-manager/hyprland.nix` — All user settings: keybinds, monitor layout, window rules, animations, exec-once autostart. Uses `split-monitor-workspaces` plugin (6 workspaces per monitor). Also configures waybar (kept as fallback), mako, hypridle, and hyprlock.
+- `modules/home-manager/hyprland/` — All user settings (Lua config): keybinds, monitor layout, window rules, animations, autostart in `settings.nix`; uses hyprsplit (6 workspaces per monitor). `services.nix`, `waybar.nix` (kept as fallback) and `stylix.nix` configure mako, hypridle, hyprlock and the Stylix targets.
 
-## Thinks to Consider
+## Things to Consider
 - nix will not see any files created until they are added to git (failure to add newly created files to git WILL cause errors)

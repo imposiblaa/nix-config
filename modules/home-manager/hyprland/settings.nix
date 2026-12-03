@@ -1,11 +1,15 @@
-{pkgs, pkgs-unstable, inputs, ...}: {
+{
+  pkgs,
+  inputs,
+  ...
+}: {
   wayland.windowManager.hyprland = {
     enable = true;
-    package = inputs.hyprland.packages.${pkgs.system}.hyprland;
+    package = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
     configType = "lua";
 
     plugins = [
-      pkgs-unstable.hyprlandPlugins.hyprsplit
+      pkgs.unstable.hyprlandPlugins.hyprsplit
     ];
 
     settings = {
@@ -65,27 +69,90 @@
       };
 
       monitor = [
-        {output = "eDP-1"; mode = "3456x2160@60"; position = "2560x720"; scale = 2;}
-        {output = "DP-8"; mode = "2560x1440@144.00Hz"; position = "0x0"; scale = 1;}
-        {output = "DP-10"; mode = "1920x1080@143.99Hz"; position = "-1920x400"; scale = 1;}
-        {output = ""; mode = "preferred"; position = "auto"; scale = 1;}
+        {
+          output = "eDP-1";
+          mode = "3456x2160@60";
+          position = "2560x720";
+          scale = 2;
+        }
+        {
+          output = "DP-8";
+          mode = "2560x1440@144.00Hz";
+          position = "0x0";
+          scale = 1;
+        }
+        {
+          output = "DP-10";
+          mode = "1920x1080@143.99Hz";
+          position = "-1920x400";
+          scale = 1;
+        }
+        {
+          output = "";
+          mode = "preferred";
+          position = "auto";
+          scale = 1;
+        }
       ];
 
       window_rule = [
-        {match.title = "^(Open)$"; float = true;}
-        {match.title = "^(Save)$"; float = true;}
-        {match.title = "^(Open File)(.*)$"; float = true;}
-        {match.title = "^(Save File)(.*)$"; float = true;}
-        {match.title = "^(Choose)(.*)$"; float = true;}
-        {match.title = "^(Confirm)(.*)$"; float = true;}
-        {match.class = "^(xdg-desktop-portal-gtk)$"; float = true;}
-        {match.class = "^(xdg-desktop-portal-hyprland)$"; float = true;}
-        {match.class = "^(pavucontrol)$"; float = true;}
-        {match.class = "^(nm-connection-editor)$"; float = true;}
-        {match.class = "^(blueman-manager)$"; float = true;}
-        {match.class = "^(.blueman-manager-wrapped)$"; float = true;}
-        {match.class = "^(org.gnome.Calculator)$"; float = true;}
-        {match.title = "^(Picture-in-Picture)$"; float = true; pin = true;}
+        {
+          match.title = "^(Open)$";
+          float = true;
+        }
+        {
+          match.title = "^(Save)$";
+          float = true;
+        }
+        {
+          match.title = "^(Open File)(.*)$";
+          float = true;
+        }
+        {
+          match.title = "^(Save File)(.*)$";
+          float = true;
+        }
+        {
+          match.title = "^(Choose)(.*)$";
+          float = true;
+        }
+        {
+          match.title = "^(Confirm)(.*)$";
+          float = true;
+        }
+        {
+          match.class = "^(xdg-desktop-portal-gtk)$";
+          float = true;
+        }
+        {
+          match.class = "^(xdg-desktop-portal-hyprland)$";
+          float = true;
+        }
+        {
+          match.class = "^(pavucontrol)$";
+          float = true;
+        }
+        {
+          match.class = "^(nm-connection-editor)$";
+          float = true;
+        }
+        {
+          match.class = "^(blueman-manager)$";
+          float = true;
+        }
+        {
+          match.class = "^(.blueman-manager-wrapped)$";
+          float = true;
+        }
+        {
+          match.class = "^(org.gnome.Calculator)$";
+          float = true;
+        }
+        {
+          match.title = "^(Picture-in-Picture)$";
+          float = true;
+          pin = true;
+        }
       ];
     };
 

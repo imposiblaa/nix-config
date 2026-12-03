@@ -1,8 +1,9 @@
 # Eduroam (UW) WiFi configuration using EAP-TLS
-# Prerequisites (one-time manual setup):
+# Prerequisites (one-time manual setup; openssl prompts for the .p12 password;
+# never write it into this repo, which is public):
 #   sudo mkdir -p /etc/ssl/eduroam
-#   nix-shell -p openssl --run "openssl pkcs12 -in ~/Downloads/colinjn@uw.edu.p12 -nokeys -clcerts -passin 'pass:a7H@T*XDIG2i#6' -out /tmp/client.pem"
-#   nix-shell -p openssl --run "openssl pkcs12 -in ~/Downloads/colinjn@uw.edu.p12 -nocerts -nodes -passin 'pass:a7H@T*XDIG2i#6' -out /tmp/private.pem"
+#   nix-shell -p openssl --run "openssl pkcs12 -in ~/Downloads/colinjn@uw.edu.p12 -nokeys -clcerts -out /tmp/client.pem"
+#   nix-shell -p openssl --run "openssl pkcs12 -in ~/Downloads/colinjn@uw.edu.p12 -nocerts -nodes -out /tmp/private.pem"
 #   sudo mv /tmp/client.pem /tmp/private.pem /etc/ssl/eduroam/
 #   sudo chmod 600 /etc/ssl/eduroam/private.pem
 {...}: {
