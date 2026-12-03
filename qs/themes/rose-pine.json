@@ -1,0 +1,10 @@
+{
+  "name": "Rosé Pine",
+  "mode": "dark",
+  "wallpaper": "~/.config/quickshell-wallpapers/wallpaper2.png",
+  "colors": {
+    "bg0": "#191724", "bg1": "#1f1d2e", "bg2": "#26233a",
+    "text": "#e0def4", "textSecondary": "#908caa", "muted": "#6e6a86",
+    "accent": "#9ccfd8", "success": "#31748f", "error": "#f6c177", "critical": "#eb6f92"
+  }
+}

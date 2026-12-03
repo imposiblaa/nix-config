@@ -1,0 +1,5 @@
+{
+  "name": "Waterfall Light",
+  "mode": "light",
+  "generate": { "from": "wallpaper", "image": "~/.config/quickshell-wallpapers/wallpaper.png", "tool": "matugen", "scheme": "scheme-fruit-salad" }
+}

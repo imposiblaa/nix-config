@@ -3,20 +3,27 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import qs
+import qs.Services
 
+// Overview: the island's "everything" state
 ColumnLayout {
+  id: menuRoot
   property string date: clock.date
-  anchors.fill: parent
-  
+
+  signal openView(string view)
+
+  spacing: 16
+
   RowLayout {
+    Layout.fillWidth: true
 
     Item {
       id: clockContainer
       implicitWidth: timeText.implicitWidth
-      implicitHeight: timeText.implicitHeight
+      implicitHeight: timeText.implicitHeight + dateText.implicitHeight
 
-      Layout.alignment: Qt.AlignLeft
-      Layout.leftMargin: 24
+      Layout.alignment: Qt.AlignLeft | Qt.AlignTop
+      Layout.leftMargin: Theme.pad
       Layout.topMargin: 12
       Text {
         id: timeText; 
@@ -40,13 +47,50 @@ ColumnLayout {
       }
     }
 
+    Item { Layout.fillWidth: true }
 
+    MonthDots {
+      Layout.alignment: Qt.AlignTop
+      Layout.rightMargin: Theme.pad
+      Layout.topMargin: 18
+    }
   }
 
-  Rectangle {
-    implicitHeight: 40
-    implicitWidth: 400
-    color: "transparent"
+  MediaCard {
+    visible: Media.player !== null
+    Layout.fillWidth: true
+    Layout.leftMargin: Theme.pad
+    Layout.rightMargin: Theme.pad
+  }
+
+  RowLayout {
+    Layout.fillWidth: true
+    Layout.leftMargin: Theme.pad - 8
+    Layout.rightMargin: Theme.pad - 8
+    Layout.bottomMargin: 12
+    spacing: 4
+
+    IconButton {
+      icon: Wifi.enabled ? "\u{F0928}" : "\u{F092B}" // 󰤨 󰤫
+      iconColor: Wifi.enabled ? Theme.accent : Theme.muted
+      onClicked: menuRoot.openView("wifi")
+    }
+    IconButton {
+      icon: Bt.enabled ? (Bt.connected ? "\u{F00B1}" : "\u{F00AF}") : "\u{F00B2}" // 󰂱 󰂯 󰂲
+      iconColor: Bt.enabled ? Theme.accent : Theme.muted
+      onClicked: menuRoot.openView("bluetooth")
+    }
+
+    Item { Layout.fillWidth: true }
+
+    IconButton {
+      icon: "\u{F0349}" // 󰍉
+      onClicked: menuRoot.openView("launcher")
+    }
+    IconButton {
+      icon: "\u{F0425}" // 󰐥
+      onClicked: menuRoot.openView("power")
+    }
   }
 
   SystemClock {
