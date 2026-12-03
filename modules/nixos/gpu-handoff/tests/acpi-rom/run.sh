@@ -13,7 +13,7 @@ rom=${1:-$work/test.rom}
 [[ -f "$rom" ]] || { head -c 1048576 /dev/urandom > "$rom"; printf '\x55\xaa' | dd of="$rom" conv=notrunc status=none; }
 
 iasl -ve -p "$work/ssdt" "$here/../../vm/ssdt-xps9530-nvidia.asl" >/dev/null
-mkdir -p "$work/mod" "$work/initrd/bin"
+mkdir -p "$work/mod" "$work/initrd/bin" "$work/initrd/proc" "$work/initrd/sys" "$work/initrd/dev"
 cp "$here/romtest.c" "$here/Makefile" "$work/mod/"
 make -s -C "/lib/modules/$kver/build" M="$work/mod" modules
 cp "$(command -v busybox)" "$work/initrd/bin/busybox"

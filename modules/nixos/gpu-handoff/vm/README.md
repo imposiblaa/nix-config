@@ -57,7 +57,9 @@ sudo virsh define ~/win11.xml
 2. At "Where do you want to install Windows?", **Load driver**, then
    `virtio-win` → `viostor\w11\amd64`.
 3. After setup, run `virtio-win-guest-tools.exe` from the virtio-win drive (network,
-   guest agent, SPICE tools).
+   guest agent, SPICE tools). **Untick "QEMU FwCfg"** in its installer (or disable
+   "QEMU FwCfg Device" in Device Manager): it uses the same fw_cfg channel the
+   vBIOS is read through, and reading both at once corrupts the vBIOS read.
 4. Install the NVIDIA notebook driver (Windows Update or nvidia.com). Device
    Manager should show the RTX 4070 with **no Code 43**, and its hardware ID
    `SUBSYS_0BEB1028` (not `SUBSYS_00000000`). If you get Code 43, see Troubleshooting.

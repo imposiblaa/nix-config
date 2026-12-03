@@ -44,7 +44,16 @@
   nv = mkScript "nv" [];
   libvirt-hook = mkScript "libvirt-hook" [gpu-to-vm gpu-to-host];
 
-  mesaEgl = "/run/opengl-driver/share/glvnd/egl_vendor.d/50_mesa.json";
+  mesaEgl = lib.concatStringsSep ":" [
+    "/run/opengl-driver/share/glvnd/egl_vendor.d/50_mesa.json"
+    "/run/opengl-driver-32/share/glvnd/egl_vendor.d/50_mesa.json" # 32-bit apps (Steam)
+  ];
+  # The stock nvidia-offload only flips GLX, so under intelByDefault it would
+  # leave EGL and Vulkan apps on Intel. Same name, nv's behaviour.
+  nvidia-offload = pkgs.runCommand "nvidia-offload" {} ''
+    mkdir -p $out/bin
+    ln -s ${lib.getExe nv} $out/bin/nvidia-offload
+  '';
 
   # Guest ACPI table: battery, AC adapter, and the GPU's _ROM method.
   ssdt = pkgs.runCommand "ssdt-xps9530-nvidia.aml" {nativeBuildInputs = [pkgs.acpica-tools];} ''
@@ -102,6 +111,13 @@ in {
       description = "Use NVIDIA's open kernel modules (recommended for Ada; the proprietary module is the fallback).";
     };
 
+    returnToHost = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      internal = true;
+      description = "Give the dGPU back to the host driver when the VM stops (off in the gpu-vfio-at-boot entry).";
+    };
+
     d3coldTimeout = lib.mkOption {
       type = lib.types.ints.positive;
       default = 30;
@@ -137,11 +153,12 @@ in {
     };
 
     environment.etc."gpu-handoff.conf".text = ''
-      GPU=${cfg.gpuAddress}
-      VM_NAME=${cfg.vmName}
-      DESKTOP_USER=${cfg.user}
+      GPU=${lib.escapeShellArg cfg.gpuAddress}
+      VM_NAME=${lib.escapeShellArg cfg.vmName}
+      DESKTOP_USER=${lib.escapeShellArg cfg.user}
       D3COLD_TIMEOUT=${toString cfg.d3coldTimeout}
       HEALTH_TIMEOUT=30
+      RETURN_TO_HOST=${if cfg.returnToHost then "1" else "0"}
     '';
 
     environment.etc."gpu-handoff/ssdt-xps9530-nvidia.aml".source = ssdt;
@@ -149,9 +166,12 @@ in {
 
     environment.systemPackages =
       [gpu-holders gpu-to-vm gpu-to-host gpu-status nv]
+      ++ lib.optional cfg.intelByDefault nvidia-offload
       ++ lib.optional cfg.lookingGlass.enable cfg.lookingGlass.package;
 
     # iGPU by default. `nv <app>` flips these for one program.
+    hardware.nvidia.prime.offload.enableOffloadCmd = lib.mkIf cfg.intelByDefault (lib.mkForce false);
+
     environment.sessionVariables = lib.mkIf cfg.intelByDefault {
       __EGL_VENDOR_LIBRARY_FILENAMES = mesaEgl;
       __GLX_VENDOR_LIBRARY_NAME = "mesa";
@@ -190,6 +210,9 @@ in {
     # the live switch misbehaves. Pick "gpu-vfio-at-boot" in GRUB.
     specialisation.gpu-vfio-at-boot.configuration = {
       system.nixos.tags = ["gpu-vfio"];
+      # The point of this entry is never running the live switch: keep the
+      # dGPU on vfio-pci after the VM too.
+      chip.gpuHandoff.returnToHost = false;
       boot.extraModprobeConfig = ''
         options vfio-pci ids=${cfg.gpuId}
         softdep nvidia pre: vfio-pci

@@ -111,12 +111,15 @@ class Sim:
         for n, bp in [("card1", "card"), ("renderD129", "render")]:
             node = self.devdir() / "drm" / n
             byp = self.dev / "dri/by-path" / f"pci-{GPU}-{bp}"
+            real = self.dev / "dri" / n
             if present:
                 node.mkdir(exist_ok=True)
                 byp.write_text("")
+                real.write_text("")
             else:
                 if node.exists(): node.rmdir()
                 if byp.exists(): byp.unlink()
+                if real.exists(): real.unlink()
 
     def load(self):
         with open(self.state_file) as f:
@@ -216,7 +219,8 @@ class Sim:
                 hp.chmod(0o755)
         env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}",
                    GPU_HANDOFF_SYSFS=str(self.sys), GPU_HANDOFF_DEVFS=str(self.dev),
-                   GPU_HANDOFF_CONF=str(self.root / "gpu-handoff.conf"))
+                   GPU_HANDOFF_CONF=str(self.root / "gpu-handoff.conf"),
+                   GPU_HANDOFF_LOCK=str(self.root / "gpu-handoff.lock"))
         env.update(env_extra or {})
         r = subprocess.run([str(path), *args], env=env, capture_output=True, text=True, timeout=60)
         time.sleep(0.15)
@@ -276,12 +280,13 @@ def stub(root, name, args):
 
     def nodes(present):
         for n, bp in [("card1", "card"), ("renderD129", "render")]:
-            node, byp = d / "drm" / n, devd / "dri/by-path" / f"pci-{GPU}-{bp}"
+            node, byp, real = d / "drm" / n, devd / "dri/by-path" / f"pci-{GPU}-{bp}", devd / "dri" / n
             if present:
-                node.mkdir(exist_ok=True); byp.write_text("")
+                node.mkdir(exist_ok=True); byp.write_text(""); real.write_text("")
             else:
                 if node.exists(): node.rmdir()
                 if byp.exists(): byp.unlink()
+                if real.exists(): real.unlink()
 
     rc = 0
     if name == "modprobe":
@@ -325,7 +330,7 @@ def stub(root, name, args):
         pids = []
         if any(f"/vfio/" in t for t in targets) and st["vm_running"]:
             pids = [1]
-        if any("nvidia" in t or "by-path" in t for t in targets):
+        if any("nvidia" in t or "/dri/" in t for t in targets):
             pids += [p for p in st["holders"] if _alive(p)]
         if pids:
             print(" ".join(str(p) for p in pids)); rc = 0
@@ -417,6 +422,7 @@ def scenario_stuck_ref_rolls_back():
     try:
         r = s.run("gpu-to-vm")
         check(r.returncode != 0, "to-vm should fail when nvidia won't unload")
+        check("Could not unload nvidia" in r.stderr, f"rollback ended without its error message: {r.stderr}")
         check(s.driver() == "nvidia", f"driver {s.driver()}")
         check(all(m in s.state["loaded"] for m in MODULES), f"rollback incomplete: {s.state['loaded']}")
         check(s.state["services"]["nvidia-persistenced.service"], "persistenced not restored")
@@ -494,9 +500,45 @@ def scenario_hook():
         s.close()
 
 
+def scenario_restart_during_return():
+    """VM started again while the previous release's gpu-to-host still waits for D3cold."""
+    s = Sim(d3cold_ok=False)
+    try:
+        check(s.run("gpu-to-vm").returncode == 0, "setup")
+        bg = {}
+        t = threading.Thread(target=lambda: bg.setdefault("r", s.run("gpu-to-host")))
+        t.start(); time.sleep(0.5)
+        r = s.run("libvirt-hook", "win11", "prepare", "begin")   # waits for the lock
+        check(r.returncode == 0, f"restart failed: {r.stderr}")
+        s.load(); n = len(s.state["calls"])
+        s.set(vm_running=True)                                     # QEMU has the GPU now
+        t.join()
+        s.load()
+        late = s.state["calls"][n:]
+        check(s.driver() == "vfio-pci", f"GPU taken from the running VM (driver {s.driver()})")
+        check("pci-reset" not in late, "GPU reset while the VM had it")
+    finally:
+        s.close()
+
+
+def scenario_rollback_keeps_holder_detection():
+    """After a refused switch, a second attempt still names the app holding the GPU."""
+    s = Sim(stuck_ref=True)
+    try:
+        check(s.run("gpu-to-vm").returncode != 0, "first attempt should fail")
+        s.set(stuck_ref=False)
+        pid = holder_proc(); s.set(holders=[pid]); time.sleep(0.2)
+        r = s.run("gpu-to-vm")
+        check(r.returncode != 0 and "sleep" in r.stderr, f"holder not named after rollback: {r.stderr}")
+        os.kill(pid, signal.SIGKILL)
+    finally:
+        s.close()
+
+
 SCENARIOS = [scenario_happy, scenario_holder_refuses, scenario_kill_holders, scenario_stuck_ref_rolls_back,
              scenario_vm_running_refuses, scenario_no_d3cold_uses_reset, scenario_bad_init_recovers,
-             scenario_dead_gpu_reports, scenario_hook]
+             scenario_dead_gpu_reports, scenario_hook, scenario_restart_during_return,
+             scenario_rollback_keeps_holder_detection]
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--stub":

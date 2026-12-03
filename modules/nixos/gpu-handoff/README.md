@@ -39,7 +39,7 @@ What enabling it changes:
 |---|---|
 | Start the VM in virt-manager | The hook hands the 4070 over first. If anything holds it, the VM doesn't start and a notification names the apps |
 | Shut Windows down | The 4070 returns to Linux by itself (after a few seconds of power-off) |
-| `nv <app>` | Run one Linux program on the 4070 (PRIME offload). Everything else uses Intel |
+| `nv <app>` (or `nvidia-offload <app>`) | Run one Linux program on the 4070 (PRIME offload). Everything else uses Intel, Steam and games included unless started with `nv` |
 | `gpu-status` | Driver, power state, holders, VM state |
 | `gpu-holders` | What holds the 4070 |
 | `sudo gpu-to-vm [--kill]`, `sudo gpu-to-host` | Manual switching (`--kill` closes holders) |
@@ -64,6 +64,9 @@ skip the GPU unless `gpu-status` says `nvidia`.
    one PCI remove/rescan and otherwise tells you to reboot. Linux keeps running on
    Intel either way.
 3. **No sleep while the VM runs.** The hook holds a sleep and lid-switch inhibitor.
+   (`systemd-inhibit --list` shows it; the hook logs if it didn't start.)
+5. **One switch at a time.** `gpu-to-vm` and `gpu-to-host` share a lock, so starting
+   the VM again while the GPU is still on its way back waits instead of racing it.
 4. **Shut Windows down cleanly.** A forced stop is what leaves the GPU dirty.
 
 ## Test plan
@@ -90,8 +93,8 @@ Tests that run anywhere:
 
 ## If the live switch breaks
 
-Pick **gpu-vfio-at-boot** in GRUB: vfio-pci owns the dGPU from boot, the VM works,
-and Linux runs on Intel only. Then `journalctl -t gpu-handoff` says what failed.
+Pick **gpu-vfio-at-boot** in GRUB: vfio-pci owns the dGPU from boot and keeps it
+after the VM (no live switching at all), the VM works, and Linux runs on Intel only. Then `journalctl -t gpu-handoff` says what failed.
 
 ## Files
 

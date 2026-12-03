@@ -7,7 +7,10 @@
 # to a PCI reset.
 
 need_root
+take_lock
 [[ -e "$DEV" ]] || die "No PCI device at $GPU."
+
+vm_holds_gpu() { fuser "$DEVFS/vfio/$(iommu_group)" >/dev/null 2>&1; }
 
 drv=$(driver_of)
 
@@ -18,16 +21,17 @@ if [[ "$drv" == nvidia ]]; then
 fi
 
 if [[ "$drv" == vfio-pci ]]; then
-  group=$(iommu_group)
-  if fuser "$DEVFS/vfio/$group" >/dev/null 2>&1; then
-    die "The VM still has the RTX 4070 open; shut Windows down first."
-  fi
+  vm_holds_gpu && die "The VM still has the RTX 4070 open; shut Windows down first."
+  # Runtime PM must be allowed for vfio-pci to power the GPU off.
+  echo auto > "$DEV/power/control" 2>/dev/null || true
 
   reached=0
   for _ in $(seq 1 "$D3COLD_TIMEOUT"); do
     if [[ "$(cat "$DEV/power_state" 2>/dev/null)" == D3cold ]]; then reached=1; break; fi
     sleep 1
   done
+  # Checked again: a VM may have opened the GPU while we waited.
+  vm_holds_gpu && die "The VM opened the RTX 4070 again; leaving it on vfio-pci."
   if [[ $reached -eq 1 ]]; then
     log "GPU reached D3cold (power cut): clean reset"
   elif [[ -n "$(cat "$DEV/reset_method" 2>/dev/null)" ]]; then
@@ -50,6 +54,8 @@ else
 fi
 
 load_nvidia_stack || log "loading the NVIDIA modules failed"
+# If nvidia was already loaded, modprobe didn't probe the now driverless GPU.
+if [[ "$(driver_of)" == none ]]; then echo "$GPU" > "$SYSFS/bus/pci/drivers_probe" 2>/dev/null || true; fi
 
 if ! nvidia_healthy; then
   log "NVIDIA driver did not come up; trying one PCI remove/rescan"
