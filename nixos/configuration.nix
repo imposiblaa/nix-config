@@ -58,7 +58,9 @@
   };
 
   nix = let
-    flakeInputs = lib.filterAttrs (_: lib.isType "flake") inputs;
+    # Every flake input except this repo itself: pinning `self` made every commit,
+    # even a README edit, produce a new system generation.
+    flakeInputs = lib.filterAttrs (name: input: name != "self" && lib.isType "flake" input) inputs;
   in {
     settings = {
       # Enable flakes and new 'nix' command
