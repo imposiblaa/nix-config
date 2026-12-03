@@ -12,6 +12,8 @@
     "accent": "#d79921",
     "success": "#98971a",
     "error": "#fabd2f",
-    "critical": "#fb4934"
+    "critical": "#fb4934",
+    "iris": "#d3869b",
+    "rose": "#fe8019"
   }
 }

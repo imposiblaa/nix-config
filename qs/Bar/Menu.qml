@@ -63,6 +63,15 @@ ColumnLayout {
     Layout.rightMargin: Theme.pad
   }
 
+  // system stats: fill the space when nothing plays, shrink to one line under the media card when something does
+  StatsView {
+    compact: Media.player !== null
+    Layout.fillWidth: true
+    Layout.leftMargin: Theme.pad
+    Layout.rightMargin: Theme.pad
+    Layout.topMargin: compact ? -4 : 2
+  }
+
   RowLayout {
     Layout.fillWidth: true
     Layout.leftMargin: Theme.pad - 8

@@ -24,6 +24,18 @@ Singleton {
 
   function paintColors(c) {
     for (const k of roles) if (c[k]) Theme[k] = c[k];
+    Theme.iris = c.iris ?? fallbackIris(c);
+    Theme.rose = c.rose ?? fallbackRose(c);
+  }
+
+  // iris: the accent turned a fifth of the way around the color wheel; rose: critical softened toward the text color
+  function fallbackIris(c) {
+    const a = Qt.color(c.accent ?? Theme.accent);
+    if (a.hslHue < 0) return Qt.tint(a, Qt.alpha(c.critical ?? Theme.critical, 0.5));
+    return Qt.hsla((a.hslHue + 0.2) % 1, a.hslSaturation, a.hslLightness, 1);
+  }
+  function fallbackRose(c) {
+    return Qt.tint(c.critical ?? Theme.critical, Qt.alpha(c.text ?? Theme.text, 0.35));
   }
 
   function paint(theme) { paintColors(theme.colors) }

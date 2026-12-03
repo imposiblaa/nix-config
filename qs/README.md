@@ -16,3 +16,6 @@ The brightness keys run `brightnessctl` from the Hyprland session, then tell the
 
 ## Animation speed
 All durations live in `qs/Theme.qml`: `animFast` (hover/press, 80ms), `animFade` (fades, 100ms), `animMorph` (island shape changes, 150ms), `animTheme` (theme color crossfade, 200ms), all scaled by `animSpeed` (1 = as designed, 0.5 = twice as fast, 0 = no animation). Curves are ease-out, no bounce.
+
+## Overview stats
+CPU, RAM, temperature and battery (`Services/Stats.qml`), read from `/proc` and `/sys` every 2s while the overview is open. Colors: iris (CPU), foam/accent (RAM), gold/warning (temperature), rose (battery); a stat past its limit (CPU or RAM > 90%, ≥ 85°C, battery < 15% and not charging) turns love/critical. Theme files can set `iris` and `rose`; without them they're derived from the accent and critical colors.

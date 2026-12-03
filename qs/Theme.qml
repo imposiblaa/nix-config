@@ -27,6 +27,13 @@ Singleton {
   property color critical: "#eb6f92"
   Behavior on critical { ColorAnimation { duration: Theme.animTheme; easing.type: Easing.OutCubic } }
 
+  // Extra accents (Rosé Pine's iris and rose), used by the overview's stats. Optional in theme files: missing ones are derived
+  // from the accent and critical colors (Services/Themes.qml), so every theme works.
+  property color iris: "#c4a7e7"
+  Behavior on iris { ColorAnimation { duration: Theme.animTheme; easing.type: Easing.OutCubic } }
+  property color rose: "#ebbcba"
+  Behavior on rose { ColorAnimation { duration: Theme.animTheme; easing.type: Easing.OutCubic } }
+
   property string font: "Bitter"
   property string terminal: "kitty" // what terminal apps from the launcher run in
   property string iconFont: "JetBrainsMono Nerd Font Mono"

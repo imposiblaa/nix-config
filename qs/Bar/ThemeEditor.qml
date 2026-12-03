@@ -26,9 +26,11 @@ ColumnLayout {
     { role: "textSecondary", name: "subtle",  use: "secondary text, dates, labels" },
     { role: "text",          name: "text",    use: "primary text and the clock" },
     { role: "critical",      name: "love",    use: "critical notifications, red dot, destructive buttons" },
-    { role: "error",         name: "gold",    use: "warnings, low battery" },
+    { role: "error",         name: "gold",    use: "warnings, temperature stat" },
     { role: "success",       name: "pine",    use: "success, secondary accents" },
-    { role: "accent",        name: "foam",    use: "the accent: toggles, today, active icons" }
+    { role: "accent",        name: "foam",    use: "the accent: toggles, today, active icons, RAM stat" },
+    { role: "iris",          name: "iris",    use: "CPU stat" },
+    { role: "rose",          name: "rose",    use: "battery stat" }
   ]
 
   // Suggestions from the wallpaper: how they're calculated
@@ -43,7 +45,8 @@ ColumnLayout {
 
   function begin(t) {
     theme = t;
-    draft = Object.assign({}, t.colors);
+    draft = Object.assign({ iris: Theme.iris.toString(), rose: Theme.rose.toString() }, t.colors);
+    delete draft.ansi;
     selected = 9;
     Themes.editing = true;
     if (wallpaper !== "") Themes.suggest(wallpaper, method);
@@ -71,7 +74,9 @@ ColumnLayout {
   function save() {
     // built-ins are copied into the user's folder as a new theme, your own files are overwritten
     const id = theme.own ? theme.id : theme.id + "-custom";
-    const out = { name: theme.own ? theme.name : theme.name + " (custom)", mode: theme.mode, colors: draft };
+    // a theme's exact terminal palette (rose-pine's matches Stylix) is kept as is
+    const out = { name: theme.own ? theme.name : theme.name + " (custom)", mode: theme.mode,
+                  colors: Object.assign({}, draft, theme.colors.ansi ? { ansi: theme.colors.ansi } : {}) };
     if (theme.wallpaper) out.wallpaper = theme.wallpaper;
     Themes.save(id, out, true);
     close(true);
@@ -127,7 +132,7 @@ ColumnLayout {
   // The colors, each with its Rosé Pine name ---------------------------------------------------------------------------
   Row {
     Layout.alignment: Qt.AlignHCenter
-    spacing: 4
+    spacing: 2
 
     Repeater {
       model: root.slots
@@ -136,7 +141,7 @@ ColumnLayout {
         required property var modelData
         required property int index
         readonly property bool isSelected: root.selected === index
-        width: 36
+        width: 34
         height: 46
 
         Rectangle {

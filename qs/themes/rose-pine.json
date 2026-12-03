@@ -13,6 +13,8 @@
     "success": "#31748f",
     "error": "#f6c177",
     "critical": "#eb6f92",
+    "iris": "#c4a7e7",
+    "rose": "#ebbcba",
     "ansi": [
       "#191724",
       "#eb6f92",

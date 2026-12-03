@@ -91,7 +91,7 @@ generate() { # id file
   image="$(expand_path "$(jq -r '.generate.image' "$file")" "$dir")"
   [ -f "$image" ] || { echo "themectl: wallpaper not found: $image" >&2; return 1; }
 
-  key="$(printf '%s|%s|%s|%s|%s|%s|%s' "$image" "$(stat -c '%s-%Y' "$image")" "$tool" "$mode" "$scheme" "$prefer" "v1" | sha1sum | cut -c1-10)"
+  key="$(printf '%s|%s|%s|%s|%s|%s|%s' "$image" "$(stat -c '%s-%Y' "$image")" "$tool" "$mode" "$scheme" "$prefer" "v2" | sha1sum | cut -c1-10)"
   cache="$state/cache/$id-$key.json"
   if [ ! -f "$cache" ]; then
     # list-fast: don't make anyone wait for a generator
@@ -105,7 +105,8 @@ generate() { # id file
               { bg0: $p.background, bg1: $p.surface_container_low, bg2: $p.surface_container_high,
                 text: $p.on_surface, textSecondary: $p.on_surface_variant,
                 accent: $p.primary, muted: $p.outline,
-                success: $p.secondary, error: $p.tertiary, critical: $p.error }' > "$cache.tmp"
+                success: $p.secondary, error: $p.tertiary, critical: $p.error,
+                iris: $p.tertiary, rose: $p.primary_fixed_dim }' > "$cache.tmp"
         ;;
       wallust)
         wallust_scheme "$image" kmeans 2>/dev/null \
