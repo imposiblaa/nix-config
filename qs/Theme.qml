@@ -41,5 +41,11 @@ Singleton {
   readonly property int animMorph: Math.round(150 * animSpeed)   // the island changing shape, expanding, collapsing
   readonly property int animTheme: Math.round(200 * animSpeed)   // theme colors crossfading
 
+  // Notification popups: how long a normal one stays up (ms). Apps that ask for longer are capped at notifTimeoutMax;
+  // while more are queued each gets notifTimeoutBurst. Critical ones collapse into the clock's dot instead.
+  property int notifTimeout: 3600
+  property int notifTimeoutMax: 7000
+  property int notifTimeoutBurst: 1800
+
   property real pad: 20 // side padding inside expanded faces
 }

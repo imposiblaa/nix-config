@@ -43,6 +43,7 @@ Shipped themes live here (this folder is linked into `~/.config/quickshell/theme
 }
 ```
 
+- `prefer` (matugen 4.1+ only; 4.0 always takes the first source color): how to pick the source color when the image has several.
 - `tool`: `matugen` (Material You; `scheme` is any matugen `--type`) or `wallust` (palette extraction, closer to pywal).
 - `mode` (or `generate.mode`): `dark` / `light`, default dark.
 - The palette is generated once and cached in `~/.local/state/quickshell/theme/cache/`, keyed on the image, tool, mode and scheme, so changing any of them regenerates it and everything else is instant.

@@ -37,46 +37,6 @@ Scope {
       // the island needs the keyboard while it's open (launcher, escape); clicking anywhere else closes it
       WlrLayershell.keyboardFocus: widgetContainer.expanded ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-      // Click-away to close: while any face is open, a screen-sized transparent catcher sits behind the island and closes it on a click.
-      // Its input region is the whole screen minus the island, so the island itself stays clickable and, when nothing is open,
-      // the window is hidden and blocks nothing. (Hyprland's focus grab was unreliable here and is not used.)
-      PanelWindow {
-        id: catcher
-        screen: panelRoot.screen
-        visible: IslandState.view !== ""
-        anchors { top: true; bottom: true; left: true; right: true }
-        exclusionMode: ExclusionMode.Ignore
-        color: "transparent"
-        WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.namespace: "qs-catcher"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-
-        // island rectangle in this window's coordinates (it is centered at the top, 12px down)
-        readonly property real holeW: widgetContainer.width
-        readonly property real holeH: widgetContainer.height
-        readonly property real holeX: (width - holeW) / 2
-
-        mask: Region {
-          x: 0
-          y: 0
-          width: catcher.width
-          height: catcher.height
-          Region {
-            intersection: Intersection.Subtract
-            x: catcher.holeX
-            y: panelRoot.margins.top
-            width: catcher.holeW
-            height: catcher.holeH
-          }
-        }
-
-        MouseArea {
-          anchors.fill: parent
-          acceptedButtons: Qt.AllButtons
-          onPressed: IslandState.close("click outside")
-        }
-      }
-
       color: "transparent"
 
       // Overlay twin: shows osd, notifications and track peeks above fullscreen windows. Only mapped while it has something to show.
@@ -112,12 +72,37 @@ Scope {
       }
 
       exclusiveZone: 40
-      implicitHeight: 560
 
-      mask: Region {
+      // Click-away to close. While a face is open this window grows to the full screen height and takes input everywhere, and a
+      // click that lands outside the island hits `clickAway` (below everything else) and closes it. It has to be this window:
+      // while it holds exclusive keyboard focus (needed for typing in the launcher), Hyprland sends the pointer only to it, so
+      // a separate catcher window never saw the click. Collapsed, only the island and the bar's icons take input, so the
+      // rest of the screen stays clickable. The exclusive zone stays 40 either way, so windows don't move.
+      readonly property bool open: widgetContainer.expanded
+      implicitHeight: open ? Math.max(560, panelRoot.screen.height - 12) : 560
+      mask: open ? fullMask : islandMask
+
+      property Region islandMask: Region {
         item: widgetContainer
-
         Region { item: wifiContainer }
+      }
+      property Region fullMask: Region { item: clickAway }
+
+      onOpenChanged: Qt.callLater(() => IslandState.log((open ? "opened" : "closed") + " on " + panelRoot.screen.name + ", window "
+        + panelRoot.width + "x" + panelRoot.implicitHeight + ", input " + (open ? "whole window" : "island + icons")))
+
+      MouseArea {
+        id: clickAway
+        anchors.fill: parent
+        enabled: panelRoot.open
+        acceptedButtons: Qt.AllButtons
+        onPressed: mouse => {
+          // the island's own background (between its buttons) isn't "outside"
+          const p = mapToItem(widgetContainer, mouse.x, mouse.y);
+          if (p.x >= 0 && p.y >= 0 && p.x <= widgetContainer.width && p.y <= widgetContainer.height) return;
+          IslandState.log("click outside at " + Math.round(mouse.x) + "," + Math.round(mouse.y));
+          IslandState.close("click outside");
+        }
       }
 
       Item {

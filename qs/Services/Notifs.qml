@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import qs
 import Quickshell
 import Quickshell.Services.Notifications
 
@@ -26,9 +27,9 @@ Singleton {
     if (!current) return 0;
     if (current.urgency === NotificationUrgency.Critical) return 7000;
     // expireTimeout is in milliseconds (quickshell 0.3 passes the D-Bus value through)
-    const base = current.expireTimeout > 0 ? Math.min(current.expireTimeout, 10000) : 5000;
+    const base = current.expireTimeout > 0 ? Math.min(current.expireTimeout, Theme.notifTimeoutMax) : Theme.notifTimeout;
     // don't let a burst hold the island for long
-    return pending > 0 ? Math.min(base, 2500) : base;
+    return pending > 0 ? Math.min(base, Theme.notifTimeoutBurst) : base;
   }
 
   function collapse(n) {

@@ -3,8 +3,40 @@
   "mode": "dark",
   "wallpaper": "~/.config/quickshell-wallpapers/wallpaper2.png",
   "colors": {
-    "bg0": "#191724", "bg1": "#1f1d2e", "bg2": "#26233a",
-    "text": "#e0def4", "textSecondary": "#908caa", "muted": "#6e6a86",
-    "accent": "#9ccfd8", "success": "#31748f", "error": "#f6c177", "critical": "#eb6f92"
-  }
+    "bg0": "#191724",
+    "bg1": "#1f1d2e",
+    "bg2": "#26233a",
+    "text": "#e0def4",
+    "textSecondary": "#908caa",
+    "muted": "#6e6a86",
+    "accent": "#9ccfd8",
+    "success": "#31748f",
+    "error": "#f6c177",
+    "critical": "#eb6f92",
+    "ansi": [
+      "#191724",
+      "#eb6f92",
+      "#31748f",
+      "#ebbcba",
+      "#c4a7e7",
+      "#f6c177",
+      "#9ccfd8",
+      "#e0def4",
+      "#26233a",
+      "#eb6f92",
+      "#31748f",
+      "#ebbcba",
+      "#c4a7e7",
+      "#f6c177",
+      "#9ccfd8",
+      "#524f67",
+      "#f6c177",
+      "#524f67",
+      "#1f1d2e",
+      "#26233a",
+      "#908caa",
+      "#e0def4"
+    ]
+  },
+  "_ansi": "exactly what Stylix's kitty theme sets for base16 rose-pine (color0-21), so this theme leaves kitty as Stylix has it"
 }

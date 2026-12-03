@@ -56,6 +56,29 @@ expand_path() { # ~ and relative-to-theme paths
   esac
 }
 
+# ---- matugen version differences -------------------------------------------------------------------------------------
+# An image with several candidate source colors makes matugen ask on a terminal. 4.1+ takes `--prefer <how>`, 4.0 takes
+# `--source-color-index <n>` instead (nixos-26.05 ships 4.0). Use whichever this binary has.
+matugen_pick() { # prefer -> args
+  local help; help="$(matugen image --help 2>&1)"
+  if grep -q -- '--prefer' <<<"$help"; then echo "--prefer ${1:-saturation}"
+  elif grep -q -- '--source-color-index' <<<"$help"; then echo "--source-color-index 0"
+  fi
+}
+
+# wallust gives up ("Not enough colors!") on dark, low-color images: retry with lower thresholds, then the full-scan backend
+wallust_scheme() { # image backend -> 16 lines of hex
+  local image="$1" backend="$2" th b cfg="$state/wallust-run.toml"
+  for b in "$backend" full; do
+    for th in 20 10 4; do
+      printf 'backend = "%s"\ncolor_space = "lch"\nthreshold = %s\npalette = "dark16"\nfallback_generator = "interpolate"\ncheck_contrast = true\n' "$b" "$th" > "$cfg"
+      wallust run -C "$cfg" -s -T -q --no-hooks -n --dynamic-threshold --print-scheme "$image" 2>/dev/null && return 0
+    done
+  done
+  echo "wallust found too few distinct colors in $(basename "$image")" >&2
+  return 1
+}
+
 # ---- palette generation (cached) -----------------------------------------------------------------------------------
 # prints a colors object {bg0,bg1,bg2,text,textSecondary,accent,muted,success,error,critical[,ansi]}
 generate() { # id file
@@ -75,7 +98,8 @@ generate() { # id file
     [ -z "${THEMECTL_NOGEN:-}" ] || return 1
     case "$tool" in
       matugen)
-        matugen image "$image" --json hex --dry-run -m "$mode" --type "$scheme" --prefer "$prefer" 2>/dev/null \
+        # shellcheck disable=SC2046
+        matugen image "$image" --json hex --dry-run -m "$mode" --type "$scheme" $(matugen_pick "$prefer") 2>/dev/null \
           | jq --arg m "$mode" "$JQ_LIB"'
               .colors as $c | ($c | map_values(.[$m].color)) as $p |
               { bg0: $p.background, bg1: $p.surface_container_low, bg2: $p.surface_container_high,
@@ -84,9 +108,7 @@ generate() { # id file
                 success: $p.secondary, error: $p.tertiary, critical: $p.error }' > "$cache.tmp"
         ;;
       wallust)
-        local cfg="$state/wallust.toml"
-        [ -f "$cfg" ] || printf 'backend = "kmeans"\ncolor_space = "lch"\nthreshold = 20\ncheck_contrast = true\n' > "$cfg"
-        wallust run -C "$cfg" -s -T -q --no-hooks -n --print-scheme "$image" 2>/dev/null \
+        wallust_scheme "$image" kmeans 2>/dev/null \
           | jq -R -s --arg m "$mode" "$JQ_LIB"'
               split("\n") | map(select(length > 0) | ascii_downcase) as $a |
               ($a[0]) as $bg | ($a[15]) as $fg |
@@ -124,6 +146,7 @@ resolve() { # id -> {id,name,mode,source,wallpaper,colors}
   else
     jq --arg id "$id" --arg dir "$dir" --arg file "$file" --arg own "$own" \
       '{ id: $id, file: $file, own: ($own == "1"), name: (.name // $id), mode: (.mode // "dark"), source: "manual",
+         ansiExact: (.colors.ansi != null),
          wallpaper: (if .wallpaper then (if (.wallpaper | startswith("/")) then .wallpaper elif (.wallpaper | startswith("~/")) then (env.HOME + "/" + (.wallpaper | ltrimstr("~/"))) else ($dir + "/" + .wallpaper) end) else null end),
          colors: .colors }' "$file"
   fi
@@ -132,18 +155,47 @@ resolve() { # id -> {id,name,mode,source,wallpaper,colors}
 # ---- pushing to other apps -----------------------------------------------------------------------------------------
 rgba() { echo "rgba(${1#\#}ff)"; }
 
+# kitty: same keys and slot layout as Stylix's kitty theme (tinted-kitty base16 template), with the theme roles standing in for
+# base16: bg0=base00 bg1=base01 bg2=base02 muted=base03 textSecondary=base04 text=base05. A theme with its own `colors.ansi`
+# (rose-pine reproduces Stylix exactly) is used verbatim; otherwise the 16 colors are derived from the roles and pushed to a
+# readable contrast against the background. Every key is written every time, so switching back fully restores a theme.
 push_kitty() { # resolved-json
   local t="$1" out="$state/kitty.conf"
   jq -r "$JQ_LIB"'
-    .colors as $c |
-    ( $c.ansi // [ $c.bg2, $c.critical, $c.success, $c.error, $c.accent,
-                   mix($c.accent; $c.critical; 0.5), mix($c.accent; $c.success; 0.5), $c.textSecondary,
-                   $c.muted, $c.critical, $c.success, $c.error, $c.accent,
-                   mix($c.accent; $c.critical; 0.5), mix($c.accent; $c.success; 0.5), $c.text ] ) as $a |
-    "background \($c.bg0)", "foreground \($c.text)", "cursor \($c.accent)", "cursor_text_color \($c.bg0)",
-    "selection_background \($c.bg2)", "selection_foreground \($c.text)",
-    "url_color \($c.accent)", "active_border_color \($c.accent)", "inactive_border_color \($c.bg2)",
-    ( range(0; 16) as $i | "color\($i) \($a[$i])" )' <<<"$t" > "$out"
+    def lin: . / 255 | if . <= 0.03928 then . / 12.92 else pow((. + 0.055) / 1.055; 2.4) end;
+    def lum: rgb | map(lin) | .[0] * 0.2126 + .[1] * 0.7152 + .[2] * 0.0722;
+    def contrast($a; $b): [($a | lum), ($b | lum)] | (max + 0.05) / (min + 0.05);
+    # move a color toward white (dark themes) or black (light) until it reads against the background
+    def readable($bg; $toward; $target): . as $c
+      | ([range(0; 21) | . / 20 | mix($c; $toward; .) | select(contrast(.; $bg) >= $target)] | first) // $toward;
+    # keep a color in a contrast band against the background: readable as text, but not so pale that light text on it
+    # (newt/nmtui draws color7 on color1/color4) washes out
+    def band($bg; $toward; $lo; $hi): readable($bg; $toward; $lo) as $c
+      | if contrast($c; $bg) <= $hi then $c
+        else ([range(0; 21) | . / 20 | mix($c; $bg; .) | select(contrast(.; $bg) <= $hi and contrast(.; $bg) >= $lo)] | first) // $c end;
+    .colors as $c | (.mode == "light") as $light | ($light | if . then "#000000" else "#ffffff" end) as $far |
+    ( if .ansiExact then $c.ansi
+      else
+        ( $c.ansi // [ $c.bg0, $c.critical, $c.success, $c.error, $c.accent,
+                       mix($c.accent; $c.critical; 0.5), mix($c.accent; $c.success; 0.5), $c.text,
+                       $c.muted, $c.critical, $c.success, $c.error, $c.accent,
+                       mix($c.accent; $c.critical; 0.5), mix($c.accent; $c.success; 0.5), mix($c.text; $far; 0.5) ] ) as $a
+        | [ range(0; 16) as $i | $a[$i] as $x |
+            if $i == 0 then $c.bg0
+            elif $i == 7 then ($x | readable($c.bg0; $far; 7))
+            elif $i == 15 then ($x | readable($c.bg0; $far; 8))
+            elif $i == 8 then ($x | readable($c.bg0; $far; 3))
+            elif $i <= 6 then ($x | band($c.bg0; $far; 4.5; 6.5))
+            else ($x | readable($c.bg0; $far; 4.5)) end ]
+      end ) as $ansi |
+    "background \($c.bg0)", "foreground \($c.text)",
+    "selection_background \($c.muted)", "selection_foreground \($c.text)",
+    "cursor \($c.text)", "cursor_text_color \($c.bg0)", "url_color \($c.textSecondary)",
+    "active_border_color \($c.muted)", "inactive_border_color \($c.bg1)",
+    "wayland_titlebar_color \($c.bg0)",
+    "active_tab_background \($c.bg0)", "active_tab_foreground \($c.text)",
+    "inactive_tab_background \($c.bg1)", "inactive_tab_foreground \($c.textSecondary)", "tab_bar_background \($c.bg1)",
+    ( range(0; $ansi | length) as $i | "color\($i) \($ansi[$i])" )' <<<"$t" > "$out"
   # every running kitty with a remote control socket (see the kitty settings in hyprland/services.nix)
   command -v kitty >/dev/null || return 0
   local s
@@ -202,21 +254,20 @@ case "${1:-}" in
     case "$method" in kmeans|full) need=wallust ;; *) need=matugen ;; esac
     command -v "$need" >/dev/null || { echo "$need not found in PATH ($PATH)" >&2; exit 1; }
     command -v jq >/dev/null || { echo "jq not found in PATH ($PATH)" >&2; exit 1; }
-    key="$(printf '%s|%s|%s|v1' "$image" "$(stat -c '%s-%Y' "$image")" "$method" | sha1sum | cut -c1-12)"
+    key="$(printf '%s|%s|%s|v2' "$image" "$(stat -c '%s-%Y' "$image")" "$method" | sha1sum | cut -c1-12)"
     cache="$state/cache/suggest-$method-$key.json"
     if [ ! -f "$cache" ]; then
       case "$method" in
         tonal-spot|vibrant|expressive|fidelity|content)
-          matugen image "$image" --json hex --dry-run --type "scheme-$method" --prefer saturation 2>"$state/err" \
+          # shellcheck disable=SC2046
+          matugen image "$image" --json hex --dry-run --type "scheme-$method" $(matugen_pick saturation) 2>"$state/err" \
             | jq -c '.colors | map_values(.dark.color) as $c | [
                 [ $c.background, $c.surface_container_low, $c.surface_container, $c.surface_container_high, $c.outline_variant, $c.outline, $c.on_surface_variant, $c.on_surface ],
                 [ $c.primary, $c.primary_container, $c.secondary, $c.secondary_container, $c.tertiary, $c.tertiary_container, $c.error, $c.error_container ],
                 [ $c.primary_fixed, $c.primary_fixed_dim, $c.secondary_fixed, $c.secondary_fixed_dim, $c.tertiary_fixed, $c.tertiary_fixed_dim, $c.inverse_primary, $c.inverse_surface ] ]' > "$cache.tmp"
           ;;
         kmeans|full)
-          cfg="$state/wallust-$method.toml"
-          printf 'backend = "%s"\ncolor_space = "lch"\nthreshold = 20\npalette = "dark16"\n' "$method" > "$cfg"
-          wallust run -C "$cfg" -s -T -q --no-hooks -n --print-scheme "$image" 2>"$state/err" \
+          wallust_scheme "$image" "$method" 2>"$state/err" \
             | jq -R -s -c "$JQ_LIB"'
                 split("\n") | map(select(length > 0) | ascii_downcase) | unique
                 | map({ c: ., l: (rgb | (.[0] * 0.3 + .[1] * 0.59 + .[2] * 0.11)) }) | sort_by(.l) | map(.c)

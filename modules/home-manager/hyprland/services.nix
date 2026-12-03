@@ -1,4 +1,4 @@
-{pkgs, ...}: {
+{pkgs, lib, ...}: {
   programs.kitty = {
     enable = true;
     settings = {
@@ -6,8 +6,9 @@
       allow_remote_control = "socket-only";
       listen_on = "unix:/tmp/kitty-{kitty_pid}";
     };
-    # new terminals start in the last chosen theme, this overrides the Stylix colors above it
-    extraConfig = "include ~/.local/state/quickshell/theme/kitty.conf";
+    # new terminals start in the last chosen theme. mkAfter puts this after Stylix's own `include`, so it wins;
+    # the rose-pine theme writes exactly Stylix's colors, so with it kitty looks as Stylix made it.
+    extraConfig = lib.mkAfter "include ~/.local/state/quickshell/theme/kitty.conf";
   };
   programs.wofi.enable = true;
   services.hyprpaper.enable = true;
