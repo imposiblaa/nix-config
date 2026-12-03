@@ -1,0 +1,212 @@
+<!--
+  Windows 11 VM for the RTX 4070 handoff. Define it with:
+    sudo virsh define win11.xml
+  Things to check or fill in first are marked CHECK. See vm/README.md.
+
+  Two stages:
+    Setup:    keep the QXL <video> so you see the installer in virt-manager.
+    Daily:    swap QXL for <model type='none'/> once the NVIDIA driver and
+              Looking Glass work, so the 4070 is Windows' only real GPU.
+-->
+<domain type='kvm' xmlns:qemu='http://libvirt.org/schemas/domain/qemu/1.0'>
+  <name>win11</name>
+  <title>Windows 11 (RTX 4070 passthrough)</title>
+  <!-- CHECK `free -g`: VFIO pins all of this in host RAM for the VM's
+       lifetime. 16 GiB needs a 32 GB laptop; on 16 GB use 8. -->
+  <memory unit='GiB'>16</memory>
+  <currentMemory unit='GiB'>16</currentMemory>
+  <memoryBacking>
+    <source type='memfd'/>
+    <access mode='shared'/>
+  </memoryBacking>
+
+  <!-- CHECK `lscpu -e`: on the i7-13700H, CPUs 0-11 are normally the six
+       P-cores (two threads each) and 12-19 the eight E-cores. Windows gets
+       P-cores 1-5; QEMU's own threads run on E-cores. -->
+  <vcpu placement='static'>10</vcpu>
+  <iothreads>1</iothreads>
+  <cputune>
+    <vcpupin vcpu='0' cpuset='2'/>
+    <vcpupin vcpu='1' cpuset='3'/>
+    <vcpupin vcpu='2' cpuset='4'/>
+    <vcpupin vcpu='3' cpuset='5'/>
+    <vcpupin vcpu='4' cpuset='6'/>
+    <vcpupin vcpu='5' cpuset='7'/>
+    <vcpupin vcpu='6' cpuset='8'/>
+    <vcpupin vcpu='7' cpuset='9'/>
+    <vcpupin vcpu='8' cpuset='10'/>
+    <vcpupin vcpu='9' cpuset='11'/>
+    <emulatorpin cpuset='12-15'/>
+    <iothreadpin iothread='1' cpuset='12-15'/>
+  </cputune>
+
+  <os firmware='efi'>
+    <type arch='x86_64' machine='q35'>hvm</type>
+    <firmware>
+      <feature enabled='yes' name='secure-boot'/>
+      <!-- No enrolled-keys: the only firmware descriptors on NixOS are QEMU's,
+           and none has Microsoft keys enrolled, so requiring them makes the
+           VM fail to start. Secure Boot capable is what Windows 11 checks. -->
+    </firmware>
+    <loader secure='yes'/>
+    <boot dev='cdrom'/>
+    <boot dev='hd'/>
+  </os>
+
+  <features>
+    <acpi/>
+    <apic/>
+    <smm state='on'/>
+    <hyperv mode='custom'>
+      <relaxed state='on'/>
+      <vapic state='on'/>
+      <spinlocks state='on' retries='8191'/>
+      <vpindex state='on'/>
+      <runtime state='on'/>
+      <synic state='on'/>
+      <stimer state='on'/>
+      <reset state='on'/>
+      <frequencies state='on'/>
+      <tlbflush state='on'/>
+      <ipi state='on'/>
+      <vendor_id state='on' value='GenuineIntel'/>
+    </hyperv>
+    <kvm>
+      <hidden state='on'/>
+    </kvm>
+    <vmport state='off'/>
+  </features>
+
+  <cpu mode='host-passthrough' check='none' migratable='off'>
+    <topology sockets='1' dies='1' clusters='1' cores='5' threads='2'/>
+    <cache mode='passthrough'/>
+  </cpu>
+
+  <clock offset='localtime'>
+    <timer name='rtc' tickpolicy='catchup'/>
+    <timer name='pit' tickpolicy='delay'/>
+    <timer name='hpet' present='no'/>
+    <timer name='hypervclock' present='yes'/>
+  </clock>
+
+  <on_poweroff>destroy</on_poweroff>
+  <on_reboot>restart</on_reboot>
+  <on_crash>destroy</on_crash>
+  <pm>
+    <suspend-to-mem enabled='no'/>
+    <suspend-to-disk enabled='no'/>
+  </pm>
+
+  <devices>
+    <!-- System disk: a 200 GB qcow2 on the Linux SSD. To boot your existing
+         Windows SSD instead, see "Using the Windows you already have" in README. -->
+    <disk type='file' device='disk'>
+      <driver name='qemu' type='qcow2' cache='none' io='native' discard='unmap' iothread='1'/>
+      <source file='/var/lib/libvirt/images/win11.qcow2'/>
+      <target dev='vda' bus='virtio'/>
+    </disk>
+    <!-- CHECK: installer ISOs; remove both once Windows is installed. -->
+    <disk type='file' device='cdrom'>
+      <driver name='qemu' type='raw'/>
+      <source file='/var/lib/libvirt/images/Win11.iso'/>
+      <target dev='sda' bus='sata'/>
+      <readonly/>
+    </disk>
+    <disk type='file' device='cdrom'>
+      <driver name='qemu' type='raw'/>
+      <source file='/var/lib/libvirt/images/virtio-win.iso'/>
+      <target dev='sdb' bus='sata'/>
+      <readonly/>
+    </disk>
+
+    <controller type='usb' model='qemu-xhci' ports='15'/>
+    <controller type='pci' index='0' model='pcie-root'/>
+    <!-- The GPU's root port. Guest address 00:1c.0 is what gives the GPU the
+         ACPI path \_SB.PCI0.SE0.S00 that the SSDT's _ROM method expects
+         (checked in QEMU). Don't move it without updating the SSDT. -->
+    <controller type='pci' index='1' model='pcie-root-port'>
+      <model name='pcie-root-port'/>
+      <target chassis='1' port='0x1c'/>
+      <address type='pci' domain='0x0000' bus='0x00' slot='0x1c' function='0x0'/>
+    </controller>
+
+    <!-- RTX 4070. managed='no' on purpose: libvirt's managed mode would
+         sysfs-unbind the nvidia driver, which can hang forever. The hook's
+         gpu-to-vm unloads the NVIDIA stack and binds vfio-pci first. -->
+    <hostdev mode='subsystem' type='pci' managed='no'>
+      <source>
+        <address domain='0x0000' bus='0x01' slot='0x00' function='0x0'/>
+      </source>
+      <!-- CHECK: your vBIOS dump (vm/README.md, step 1). -->
+      <rom file='/var/lib/libvirt/vbios/rtx4070-xps9530.rom'/>
+      <alias name='ua-gpu'/>
+      <address type='pci' domain='0x0000' bus='0x01' slot='0x00' function='0x0'/>
+    </hostdev>
+
+    <interface type='network'>
+      <source network='default'/>
+      <model type='virtio'/>
+    </interface>
+
+    <!-- Looking Glass shared memory. 256 MB covers the 3456x2160 panel with
+         HDR; SDR at that size needs 128 MB. -->
+    <shmem name='looking-glass'>
+      <model type='ivshmem-plain'/>
+      <size unit='M'>256</size>
+    </shmem>
+
+    <!-- SPICE: setup console, plus keyboard/mouse, clipboard and audio for
+         Looking Glass B7. -->
+    <!-- Looking Glass's client connects to SPICE at 127.0.0.1:5900 by default;
+         listen type='none' would leave it no socket at all. -->
+    <graphics type='spice' port='5900' autoport='no'>
+      <listen type='address' address='127.0.0.1'/>
+      <image compression='off'/>
+      <gl enable='no'/>
+    </graphics>
+    <video>
+      <model type='qxl' vram='65536' heads='1' primary='yes'/>
+    </video>
+    <input type='mouse' bus='virtio'/>
+    <input type='keyboard' bus='virtio'/>
+    <sound model='ich9'>
+      <audio id='1'/>
+    </sound>
+    <audio id='1' type='spice'/>
+    <channel type='spicevmc'>
+      <target type='virtio' name='com.redhat.spice.0'/>
+    </channel>
+    <!-- Guest agent: lets the host ask Windows to shut down cleanly. -->
+    <channel type='unix'>
+      <target type='virtio' name='org.qemu.guest_agent.0'/>
+    </channel>
+    <redirdev bus='usb' type='spicevmc'/>
+    <redirdev bus='usb' type='spicevmc'/>
+
+    <tpm model='tpm-crb'>
+      <backend type='emulator' version='2.0'/>
+    </tpm>
+    <memballoon model='none'/>
+  </devices>
+
+  <qemu:commandline>
+    <!-- Battery, AC adapter and the GPU's _ROM method. The module builds the
+         table from vm/ssdt-xps9530-nvidia.asl. -->
+    <qemu:arg value='-acpitable'/>
+    <qemu:arg value='file=/etc/gpu-handoff/ssdt-xps9530-nvidia.aml'/>
+    <!-- The vBIOS again, where _ROM reads it. -->
+    <qemu:arg value='-fw_cfg'/>
+    <qemu:arg value='name=opt/com.imposiblaa/nvidia-rom,file=/var/lib/libvirt/vbios/rtx4070-xps9530.rom'/>
+  </qemu:commandline>
+  <qemu:override>
+    <!-- CHECK `lspci -nnk -s 01:00.0`, "Subsystem: Dell Device [1028:XXXX]".
+         0x1028 = 4136 (Dell); 0x0beb = 3051 is what another 9530 reported.
+         Without these, mobile NVIDIA drivers often won't install. -->
+    <qemu:device alias='ua-gpu'>
+      <qemu:frontend>
+        <qemu:property name='x-pci-sub-vendor-id' type='unsigned' value='4136'/>
+        <qemu:property name='x-pci-sub-device-id' type='unsigned' value='3051'/>
+      </qemu:frontend>
+    </qemu:device>
+  </qemu:override>
+</domain>
