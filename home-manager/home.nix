@@ -63,6 +63,9 @@
       pkgs.mpv
       pkgs.zathura
       pkgs.prismlauncher
+      # Cider 2, an Apple Music client (unfree, needs an Apple Music subscription).
+      # From unstable: it updates often, and stable lags a major version behind.
+      pkgs.unstable.cider-2
     ];
   };
 
