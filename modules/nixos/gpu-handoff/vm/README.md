@@ -88,11 +88,18 @@ Possible later, and appealing: Fusion is already installed and signed in, and th
 same Windows still boots bare-metal. Do the fresh VM first, since a broken
 experiment there costs nothing.
 
-- **Pass the whole Windows NVMe** (not a partition): replace the qcow2 `<disk>` with
-  a `<hostdev>` for that NVMe controller. It must be alone in its IOMMU group
-  (`tests/probe.sh`) and never mounted on Linux while the VM runs.
-- **Its boot files must be on that SSD.** `tests/probe.sh` shows which disk holds
-  "Windows Boot Manager". If they're on the Linux SSD's EFI partition, the VM can't boot it.
+- **Not as a PCI device on this laptop.** Both SSDs sit behind Intel VMD
+  (`10000:e0:06.0`) and share IOMMU group 10 with it, so the Windows NVMe controller
+  can't be passed on its own. Pass the Windows disk as a raw block device instead
+  (`<disk type='block'>` on `/dev/disk/by-id/nvme-WDC_PC_SN810…`, virtio or SCSI). Fast
+  enough for Fusion; the disk just isn't a PCI device in the guest.
+- **Linux's `/boot` is on the Windows SSD** (`nvme0n1p5`), next to Windows' own EFI
+  partition (`nvme0n1p1`). Handing the whole disk to the VM while Linux has p5 mounted
+  risks corrupting it. Either unmount `/boot` for the VM's lifetime (only rebuilds
+  need it), or give the VM a device-mapper disk built from p1–p4 only.
+- **Its boot files must be on that SSD.** The layout (100 MB EFI + MSR + BitLocker +
+  recovery on `nvme0n1`) is the standard Windows one, so Windows Boot Manager is on
+  `nvme0n1p1`; `efibootmgr -v` confirms it.
 - **BitLocker / Device Encryption:** the VM's TPM is a different TPM, so Windows will
   ask for the recovery key. Have it first (aka.ms/myrecoverykey), or suspend
   BitLocker before the first VM boot.

@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Read-only (it only toggles the GPU ROM BAR on and back off to peek at it): prints what the gpu-handoff plan needs to know about this laptop.
 # Changes nothing. Run with sudo for the full output:  sudo ./probe.sh > probe.txt
+# fuser (psmisc) and efibootmgr aren't on a stock NixOS PATH: re-run inside a nix shell that has them.
+if [[ -z "${PROBE_IN_SHELL:-}" ]] && ! { command -v fuser && command -v efibootmgr; } >/dev/null 2>&1; then
+  PROBE_IN_SHELL=1 exec nix --extra-experimental-features 'nix-command flakes' shell nixpkgs#psmisc nixpkgs#efibootmgr nixpkgs#pciutils -c bash "$0" "$@"
+fi
 D=/sys/bus/pci/devices/0000:01:00.0
 section() { printf '\n## %s\n' "$1"; }
 section system; uname -r; nixos-version 2>/dev/null; cat /proc/cmdline
