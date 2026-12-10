@@ -34,13 +34,26 @@ esac
 
 if module_loaded nvidia; then
   # 1. Nothing may hold the GPU.
-  if ! holders=$(gpu-holders); then
+  holders_rc=0
+  holders=$(gpu-holders) || holders_rc=$?
+  if [[ $holders_rc -eq 2 ]]; then
+    # Nothing to kill: a shared buffer, not a process. Unloading would only fail.
+    echo "$holders" >&2
+    die "The RTX 4070 is still in use by a frame the compositor kept from an nv app. Log out and back in, then try again."
+  elif [[ $holders_rc -ne 0 ]]; then
     if [[ $kill_holders -eq 1 ]]; then
       log "closing GPU holders:"$'\n'"$holders"
       mapfile -t pids < <(echo "$holders" | awk 'NR>1 {print $1}')
       kill -TERM "${pids[@]}" 2>/dev/null || true
       sleep 3
-      holders=$(gpu-holders) || die "Still in use after SIGTERM:"$'\n'"$holders"
+      holders_rc=0
+      holders=$(gpu-holders) || holders_rc=$?
+      if [[ $holders_rc -eq 2 ]]; then
+        echo "$holders" >&2
+        die "Those apps are closed, but the compositor kept a frame one of them drew on the RTX 4070. Log out and back in, then try again."
+      elif [[ $holders_rc -ne 0 ]]; then
+        die "Still in use after SIGTERM:"$'\n'"$holders"
+      fi
     else
       echo "$holders" >&2
       die "The RTX 4070 is in use; close these apps (or run: sudo gpu-to-vm --kill). $(echo "$holders" | awk 'NR>1 {print $3}' | xargs -r -n1 basename | sort -u | xargs)"

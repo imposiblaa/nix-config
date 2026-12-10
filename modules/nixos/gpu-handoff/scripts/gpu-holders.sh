@@ -1,5 +1,7 @@
 # gpu-holders: list processes holding the NVIDIA GPU.
-# Exit 0 when nothing holds it, 1 when something does.
+# Exit 0 when nothing holds it, 1 when a process has it open, 2 when no process
+# has it open but nvidia_drm is still referenced (a shared buffer the 4070
+# rendered, kept by the compositor after its window closed; no fd shows it).
 # nvidia-persistenced is ignored: gpu-to-vm stops it itself.
 
 nodes=()
@@ -29,8 +31,24 @@ for pid in "${pids[@]}"; do
   { ps -ww -o pid=,user=,args= -p "$pid" || true; } | awk '{printf "%-8s %-12s ", $1, $2; $1=$2=""; sub(/^  /,""); print}'
 done
 
-if [[ $found -eq 0 ]]; then
-  echo "Nothing holds the NVIDIA GPU."
-  exit 0
+if [[ $found -eq 1 ]]; then exit 1; fi
+
+# Nothing has a device node open. A buffer the 4070 rendered can still pin
+# nvidia_drm through dma-buf (the compositor imported it on Intel). A window that
+# just closed releases it within moments, so give it a few seconds.
+if module_loaded nvidia_drm; then
+  for _ in $(seq 1 15); do
+    [[ "$(module_refcnt nvidia_drm)" == 0 ]] && break
+    sleep 0.2
+  done
+  refs=$(module_refcnt nvidia_drm)
+  if [[ "$refs" != 0 ]]; then
+    echo "No app has the NVIDIA GPU open, but nvidia_drm is still in use ($refs reference(s))."
+    echo "The compositor is most likely keeping a frame from a window the 4070 drew."
+    echo "Log out and back in to release it."
+    exit 2
+  fi
 fi
-exit 1
+
+echo "Nothing holds the NVIDIA GPU."
+exit 0

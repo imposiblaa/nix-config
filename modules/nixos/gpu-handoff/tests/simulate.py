@@ -15,7 +15,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SCRIPTS = HERE.parent / "scripts"
 GPU = "0000:01:00.0"
-GROUP = "17"
+GROUP = "18"
 MODULES = ["nvidia", "nvidia_modeset", "nvidia_drm", "nvidia_uvm"]
 DEPS = {"nvidia_modeset": ["nvidia"], "nvidia_drm": ["nvidia_modeset", "nvidia"], "nvidia_uvm": ["nvidia"]}
 
@@ -43,6 +43,7 @@ class Sim:
             "loaded": list(MODULES),
             "holders": [],            # pids holding /dev/nvidia*
             "stuck_ref": opts.get("stuck_ref", False),   # nvidia refcnt never drops
+            "buffer_ref": opts.get("buffer_ref", False), # compositor keeps a dma-buf: nvidia_drm pinned, no fd
             "vm_running": False,
             "d3cold_ok": opts.get("d3cold_ok", True),
             "bad_inits": opts.get("bad_inits", 0),       # failed GPU inits before one works
@@ -192,6 +193,8 @@ class Sim:
             if m == "nvidia":
                 users += len(self.state["holders"]) + (1 if self.state["stuck_ref"] else 0)
                 users += 1 if self.state["services"].get("nvidia-persistenced.service") else 0
+            if m == "nvidia_drm" and self.state.get("buffer_ref"):
+                users += 1
             p = self.sys / "module" / m / "refcnt"
             if p.parent.exists():
                 p.write_text(f"{users}\n")
@@ -302,6 +305,8 @@ def stub(root, name, args):
                     st["holders"] = [p for p in st["holders"] if _alive(p)]
                     users += len(st["holders"]) + (1 if st["stuck_ref"] else 0)
                     users += 1 if st["services"].get("nvidia-persistenced.service") else 0
+                if m == "nvidia_drm" and st.get("buffer_ref"):
+                    users += 1
                 if users:
                     print(f"modprobe: FATAL: Module {m} is in use.", file=sys.stderr); rc = 1; break
                 st["loaded"].remove(m)
@@ -535,10 +540,43 @@ def scenario_rollback_keeps_holder_detection():
         s.close()
 
 
+def scenario_compositor_buffer():
+    """An nv app closed but the compositor kept its frame: nvidia_drm pinned with no fd holder."""
+    s = Sim(buffer_ref=True)
+    try:
+        time.sleep(0.2)
+        r = s.run("gpu-holders")
+        check(r.returncode == 2 and "Log out" in r.stdout, f"gpu-holders missed the hidden reference: rc={r.returncode} {r.stdout}")
+        for args in [(), ("--kill",)]:
+            r = s.run("gpu-to-vm", *args)
+            check(r.returncode != 0 and "Log out" in r.stderr, f"to-vm {args} should refuse with advice: {r.stderr}")
+            check(not any(c.startswith("modprobe -r") for c in s.state["calls"]), "tried to unload anyway")
+            check(s.driver() == "nvidia" and all(m in s.state["loaded"] for m in MODULES), "state changed")
+        s.set(buffer_ref=False); time.sleep(0.2)               # logged out and back in
+        r = s.run("gpu-to-vm")
+        check(r.returncode == 0 and s.driver() == "vfio-pci", f"to-vm after release: {r.stderr}")
+    finally:
+        s.close()
+
+
+def scenario_kill_then_compositor_buffer():
+    """--kill closes the app, but its last frame stays with the compositor."""
+    s = Sim()
+    try:
+        pid = holder_proc()
+        s.set(holders=[pid], buffer_ref=True); time.sleep(0.2)
+        r = s.run("gpu-to-vm", "--kill")
+        check(r.returncode != 0 and "Log out" in r.stderr, f"--kill should end with logout advice: {r.stderr}")
+        check(s.driver() == "nvidia", f"driver {s.driver()}")
+    finally:
+        s.close()
+
+
 SCENARIOS = [scenario_happy, scenario_holder_refuses, scenario_kill_holders, scenario_stuck_ref_rolls_back,
              scenario_vm_running_refuses, scenario_no_d3cold_uses_reset, scenario_bad_init_recovers,
              scenario_dead_gpu_reports, scenario_hook, scenario_restart_during_return,
-             scenario_rollback_keeps_holder_detection]
+             scenario_rollback_keeps_holder_detection, scenario_compositor_buffer,
+             scenario_kill_then_compositor_buffer]
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--stub":

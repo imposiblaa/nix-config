@@ -113,6 +113,12 @@ experiment there costs nothing.
 
 ## Troubleshooting
 
+- **"nvidia_drm is still in use" after an `nv` app closed, with no app listed:** the
+  compositor kept a frame the 4070 drew (a shared dma-buf, which no device file shows;
+  `sudo cat /sys/kernel/debug/dma_buf/bufinfo` lists it with exporter `drm` and Intel
+  `0000:00:02.0` attached). Seen with glxgears (X11) under Hyprland; killing Xwayland
+  doesn't free it, logging out does. `gpu-holders` reports it and `gpu-to-vm` refuses
+  with that advice instead of trying to unload.
 - **Code 43:** check the subsystem ID override, that the vBIOS file is right, and that
   Windows sees a battery (Settings shows "100%, plugged in"). The ACPI table's GPU
   path assumes the root port at guest `00:1c.0`; don't let virt-manager move it.
