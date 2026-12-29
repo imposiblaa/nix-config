@@ -29,6 +29,7 @@
           systemd
           util-linux
           libnotify
+          lvm2 # dmsetup
           nvidiaBin
         ]
         ++ extraInputs;
@@ -41,8 +42,23 @@
   gpu-to-host = mkScript "gpu-to-host" [];
   gpu-to-vm = mkScript "gpu-to-vm" [gpu-holders];
   gpu-status = mkScript "gpu-status" [gpu-holders config.virtualisation.libvirtd.package];
+  gpu-vbios-dump = mkScript "gpu-vbios-dump" [pkgs.diffutils];
+  windows-disk = mkScript "windows-disk" [];
   nv = mkScript "nv" [];
-  libvirt-hook = mkScript "libvirt-hook" [gpu-to-vm gpu-to-host];
+  libvirt-hook = mkScript "libvirt-hook" [gpu-to-vm gpu-to-host windows-disk];
+
+  # win11.xml with the installed Windows' SSD in place of the fresh-install disks,
+  # and the laptop's own SMBIOS identity (Windows activation looks at it).
+  existingWindowsXml = pkgs.runCommand "win11-existing.xml" {nativeBuildInputs = [pkgs.libxml2];} ''
+    sed -e '/BEGIN fresh-install disks/r ${./vm/existing-windows-disk.xml}' \
+        -e '/BEGIN fresh-install disks/,/END fresh-install disks/d' \
+        -e "/<boot dev='cdrom'\/>/d" \
+        -e "s|<boot dev='hd'/>|&\n    <smbios mode='host'/>|" ${./vm/win11.xml} > $out
+    xmllint --noout $out
+    grep -q /dev/mapper/win11-disk $out
+    grep -q "smbios mode='host'" $out
+    ! grep -qE "qcow2'|Win11.iso" $out
+  '';
 
   mesaEgl = lib.concatStringsSep ":" [
     "/run/opengl-driver/share/glvnd/egl_vendor.d/50_mesa.json"
@@ -124,6 +140,27 @@ in {
       description = "Seconds gpu-to-host waits for the dGPU to power off (its cleanest reset) before falling back to a PCI reset.";
     };
 
+    existingWindows = {
+      disk = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "/dev/disk/by-id/nvme-eui.0123456789abcdef";
+        description = ''
+          Whole-disk path of the SSD with an installed Windows, to run that
+          Windows in the VM (define /etc/gpu-handoff/win11-existing.xml).
+          null: the VM uses its own fresh install instead.
+        '';
+      };
+      partitions = lib.mkOption {
+        type = lib.types.listOf lib.types.ints.positive;
+        default = [1 2 3 4];
+        description = ''
+          Partition numbers on that disk that belong to Windows. Only these are
+          given to the VM. Leave out anything Linux uses, such as /boot.
+        '';
+      };
+    };
+
     lookingGlass = {
       enable = lib.mkOption {
         type = lib.types.bool;
@@ -159,13 +196,16 @@ in {
       D3COLD_TIMEOUT=${toString cfg.d3coldTimeout}
       HEALTH_TIMEOUT=30
       RETURN_TO_HOST=${if cfg.returnToHost then "1" else "0"}
+      WINDOWS_DISK=${lib.escapeShellArg (toString cfg.existingWindows.disk)}
+      WINDOWS_PARTITIONS=${lib.escapeShellArg (lib.concatMapStringsSep " " toString cfg.existingWindows.partitions)}
     '';
 
     environment.etc."gpu-handoff/ssdt-xps9530-nvidia.aml".source = ssdt;
     environment.etc."gpu-handoff/win11.xml".source = ./vm/win11.xml;
+    environment.etc."gpu-handoff/win11-existing.xml" = lib.mkIf (cfg.existingWindows.disk != null) {source = existingWindowsXml;};
 
     environment.systemPackages =
-      [gpu-holders gpu-to-vm gpu-to-host gpu-status nv]
+      [gpu-holders gpu-to-vm gpu-to-host gpu-status gpu-vbios-dump windows-disk nv]
       ++ lib.optional cfg.intelByDefault nvidia-offload
       ++ lib.optional cfg.lookingGlass.enable cfg.lookingGlass.package;
 
@@ -202,6 +242,9 @@ in {
         "d /var/lib/libvirt/vbios 0755 root root -"
         "d /var/lib/libvirt/images 0711 root root -"
         "L+ /var/lib/libvirt/images/virtio-win.iso - - - - ${pkgs.virtio-win.src}"
+        # Start libvirt's NAT network by itself; without it the VM refuses to start.
+        "d /var/lib/libvirt/qemu/networks/autostart 0755 root root -"
+        "L+ /var/lib/libvirt/qemu/networks/autostart/default.xml - - - - /var/lib/libvirt/qemu/networks/default.xml"
       ]
       ++ lib.optional cfg.lookingGlass.enable
       "f /dev/shm/looking-glass 0660 ${cfg.user} qemu-libvirtd -";

@@ -7,7 +7,12 @@ op="${2:-}/${3:-}"
 
 case "$op" in
   prepare/begin)
-    gpu-to-vm || exit 1
+    # The disk first: it is instant and easy to undo, the GPU switch isn't.
+    if [[ -n "${WINDOWS_DISK:-}" ]]; then windows-disk up || exit 1; fi
+    if ! gpu-to-vm; then
+      if [[ -n "${WINDOWS_DISK:-}" ]]; then windows-disk down || true; fi
+      exit 1
+    fi
     # The GPU must not lose power under Windows: block sleep and lid-close
     # suspend while the VM runs.
     # Transient units get only systemd's own bin/ in PATH on NixOS, so give
@@ -23,6 +28,7 @@ case "$op" in
     ;;
   release/end)
     systemctl stop gpu-handoff-sleep-inhibit.service 2>/dev/null || true
+    if [[ -n "${WINDOWS_DISK:-}" ]]; then windows-disk down || true; fi
     [[ "${RETURN_TO_HOST:-1}" == 1 ]] || exit 0 # gpu-vfio-at-boot: stay on vfio-pci
     # Waiting for D3cold takes a few seconds; don't hold libvirt up.
     # gpu-to-host and gpu-to-vm share a lock, so a VM started again meanwhile waits.

@@ -98,8 +98,9 @@
   </pm>
 
   <devices>
+    <!-- BEGIN fresh-install disks (the module swaps this block out for win11-existing.xml) -->
     <!-- System disk: a 200 GB qcow2 on the Linux SSD. To boot your existing
-         Windows SSD instead, see "Using the Windows you already have" in README. -->
+         Windows SSD instead, define win11-existing.xml (see README). -->
     <disk type='file' device='disk'>
       <driver name='qemu' type='qcow2' cache='none' io='native' discard='unmap' iothread='1'/>
       <source file='/var/lib/libvirt/images/win11.qcow2'/>
@@ -112,6 +113,7 @@
       <target dev='sda' bus='sata'/>
       <readonly/>
     </disk>
+    <!-- END fresh-install disks -->
     <disk type='file' device='cdrom'>
       <driver name='qemu' type='raw'/>
       <source file='/var/lib/libvirt/images/virtio-win.iso'/>

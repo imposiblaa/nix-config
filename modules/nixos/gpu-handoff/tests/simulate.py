@@ -572,11 +572,36 @@ def scenario_kill_then_compositor_buffer():
         s.close()
 
 
+def scenario_hook_windows_disk():
+    """existingWindows: the disk is assembled before the GPU switch, and undone if that refuses."""
+    s = Sim()
+    try:
+        with open(s.root / "gpu-handoff.conf", "a") as f:
+            f.write("WINDOWS_DISK=/dev/fake\nWINDOWS_PARTITIONS='1 2'\n")
+        wd, log, bad = s.bin / "windows-disk", s.root / "disk.log", s.root / "disk.bad"
+        wd.write_text(f'#!/bin/sh\necho "$1" >> {log}\n[ "$1" != up ] || [ ! -e {bad} ]\n'); wd.chmod(0o755)
+        r = s.run("libvirt-hook", "win11", "prepare", "begin")
+        check(r.returncode == 0 and s.driver() == "vfio-pci" and log.read_text() == "up\n", f"prepare: {r.stderr}")
+        r = s.run("libvirt-hook", "win11", "release", "end")
+        check(r.returncode == 0 and log.read_text() == "up\ndown\n", "release didn't take the disk down")
+        s.run("gpu-to-host")
+        pid = holder_proc(); s.set(holders=[pid]); time.sleep(0.2); log.write_text("")
+        r = s.run("libvirt-hook", "win11", "prepare", "begin")
+        check(r.returncode != 0 and log.read_text() == "up\ndown\n", "disk left assembled after a refused switch")
+        os.kill(pid, signal.SIGKILL); s.set(holders=[]); time.sleep(0.2)
+        bad.touch()
+        r = s.run("libvirt-hook", "win11", "prepare", "begin")
+        check(r.returncode != 0 and s.driver() == "nvidia", "GPU switched although the disk refused")
+    finally:
+        s.close()
+
+
 SCENARIOS = [scenario_happy, scenario_holder_refuses, scenario_kill_holders, scenario_stuck_ref_rolls_back,
              scenario_vm_running_refuses, scenario_no_d3cold_uses_reset, scenario_bad_init_recovers,
              scenario_dead_gpu_reports, scenario_hook, scenario_restart_during_return,
              scenario_rollback_keeps_holder_detection, scenario_compositor_buffer,
-             scenario_kill_then_compositor_buffer]
+             scenario_kill_then_compositor_buffer,
+             scenario_hook_windows_disk]
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--stub":
