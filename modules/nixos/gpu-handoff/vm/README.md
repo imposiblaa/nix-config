@@ -38,7 +38,7 @@ The PCI ROM BAR doesn't hold it on this laptop (I/O error), and neither does Del
 update (checked in 1.29.0).
 
 Check it: the file starts with `55 aa`, and `rom-parser` (or a hex search for
-`PCIR`) shows vendor `10de`, device `2860`. Then:
+`PCIR`) shows vendor `10de`, device `2820`. Then:
 
 ```bash
 sudo install -m 0644 rtx4070-xps9530.rom /var/lib/libvirt/vbios/

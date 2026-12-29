@@ -89,8 +89,8 @@ in {
 
     gpuId = lib.mkOption {
       type = lib.types.str;
-      default = "10de:2860";
-      description = "vendor:device ID of the dGPU (RTX 4070 Laptop = 10de:2860; check `lspci -nn`). Only the boot-time fallback uses it.";
+      default = "10de:2820";
+      description = "vendor:device ID of the dGPU (RTX 4070 Laptop = 10de:2820; check `lspci -nn`). Only the boot-time fallback uses it.";
     };
 
     igpuAddress = lib.mkOption {
