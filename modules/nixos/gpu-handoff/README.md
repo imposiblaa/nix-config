@@ -5,7 +5,9 @@ ask for it (`nv <app>`) until the Windows VM starts; then it goes to the VM, and
 comes back when Windows shuts down.
 
 **Status:** steps 1-4 of [the test plan](#test-plan) passed on the laptop (Dec 10):
-20+ clean round trips. Nothing with Windows in the VM has been tried yet.
+20+ clean round trips. On Dec 29 a Linux VM took the 4070 through the same hook and VM
+definition, ran its NVIDIA driver and a compute load, and gave it back, 11 times out of 11.
+Nothing with Windows in the VM has been tried yet.
 
 ## Turn it on
 
@@ -102,6 +104,7 @@ after the VM (no live switching at all), the VM works, and Linux runs on Intel o
 ## Files
 
 - `default.nix`: the module
-- `scripts/`: `gpu-to-vm`, `gpu-to-host`, `gpu-holders`, `gpu-status`, `gpu-vbios-dump`, `windows-disk`, `nv`, the libvirt hook (`common.sh` is shared)
+- `scripts/`: `gpu-to-vm`, `gpu-to-host`, `gpu-holders`, `gpu-status`, `gpu-vbios-dump`, `windows-disk`, `nv`, the libvirt hook (`common.sh` is shared),
+  `release-x11-frames` with `x11-nudge.c` (gets Xwayland to drop closed apps' last frames)
 - `vm/win11.xml`, `vm/ssdt-xps9530-nvidia.asl`, `vm/README.md`: the Windows VM
 - `tests/`: `simulate.py`, `acpi-rom/`, `probe.sh`

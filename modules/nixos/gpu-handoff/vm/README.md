@@ -130,12 +130,13 @@ handles that. Dell services (SupportAssist, Optimizer) may complain; disable the
 
 ## Troubleshooting
 
-- **"nvidia_drm is still in use" after an `nv` app closed, with no app listed:** the
-  compositor kept a frame the 4070 drew (a shared dma-buf, which no device file shows;
-  `sudo cat /sys/kernel/debug/dma_buf/bufinfo` lists it with exporter `drm` and Intel
-  `0000:00:02.0` attached). Seen with glxgears (X11) under Hyprland; killing Xwayland
-  doesn't free it, logging out does. `gpu-holders` reports it and `gpu-to-vm` refuses
-  with that advice instead of trying to unload.
+- **"nvidia_drm is still in use" after an `nv` app closed, with no app listed:** something
+  still has a frame the 4070 drew (a shared dma-buf, which no device file shows; `sudo cat
+  /sys/kernel/debug/dma_buf/bufinfo` lists it with exporter `drm`). For X11 apps that is Xwayland:
+  when idle it keeps the last frames of a closed app. `gpu-holders` and `gpu-to-vm` now make it
+  let go by themselves (`release-x11-frames`, reasons in `scripts/x11-nudge.c`). Wayland apps
+  (eglgears, vkcube) left nothing behind. If the message still shows up, log out and back in.
+  (`pkill Xwayland` does nothing: Hyprland starts it with SIGTERM blocked.)
 - **Code 43:** check the subsystem ID override, that the vBIOS file is right, and that
   Windows sees a battery (Settings shows "100%, plugged in"). The ACPI table's GPU
   path assumes the root port at guest `00:1c.0`; don't let virt-manager move it.
