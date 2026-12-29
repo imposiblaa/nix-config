@@ -44,6 +44,7 @@ class Sim:
             "holders": [],            # pids holding /dev/nvidia*
             "stuck_ref": opts.get("stuck_ref", False),   # nvidia refcnt never drops
             "buffer_ref": opts.get("buffer_ref", False), # compositor keeps a dma-buf: nvidia_drm pinned, no fd
+            "x11_ref": opts.get("x11_ref", False),       # same, but Xwayland keeps it: goes away when nudged
             "vm_running": False,
             "d3cold_ok": opts.get("d3cold_ok", True),
             "bad_inits": opts.get("bad_inits", 0),       # failed GPU inits before one works
@@ -193,7 +194,7 @@ class Sim:
             if m == "nvidia":
                 users += len(self.state["holders"]) + (1 if self.state["stuck_ref"] else 0)
                 users += 1 if self.state["services"].get("nvidia-persistenced.service") else 0
-            if m == "nvidia_drm" and self.state.get("buffer_ref"):
+            if m == "nvidia_drm" and (self.state.get("buffer_ref") or self.state.get("x11_ref")):
                 users += 1
             p = self.sys / "module" / m / "refcnt"
             if p.parent.exists():
@@ -203,7 +204,7 @@ class Sim:
     def _write_stubs(self):
         self.bin.mkdir()
         for name in ["modprobe", "fuser", "udevadm", "systemctl", "nvidia-smi", "logger",
-                     "runuser", "notify-send", "systemd-run", "dmesg"]:
+                     "runuser", "notify-send", "systemd-run", "dmesg", "release-x11-frames"]:
             p = self.bin / name
             p.write_text(f"#!/bin/sh\nexec {sys.executable} {Path(__file__).resolve()} --stub {self.root} {name} \"$@\"\n")
             p.chmod(0o755)
@@ -305,7 +306,7 @@ def stub(root, name, args):
                     st["holders"] = [p for p in st["holders"] if _alive(p)]
                     users += len(st["holders"]) + (1 if st["stuck_ref"] else 0)
                     users += 1 if st["services"].get("nvidia-persistenced.service") else 0
-                if m == "nvidia_drm" and st.get("buffer_ref"):
+                if m == "nvidia_drm" and (st.get("buffer_ref") or st.get("x11_ref")):
                     users += 1
                 if users:
                     print(f"modprobe: FATAL: Module {m} is in use.", file=sys.stderr); rc = 1; break
@@ -354,6 +355,8 @@ def stub(root, name, args):
             print("GPU 0: NVIDIA GeForce RTX 4070 Laptop GPU (UUID: GPU-sim)")
         else:
             print("No devices were found"); rc = 6
+    elif name == "release-x11-frames":
+        st["x11_ref"] = False
     elif name == "dmesg":
         print("NVRM: simulated")
     save()
@@ -596,12 +599,24 @@ def scenario_hook_windows_disk():
         s.close()
 
 
+def scenario_xwayland_frame_is_released():
+    """An X11 nv app closed and idle Xwayland kept its last frame: nudged, then handed over, no logout."""
+    s = Sim(x11_ref=True)
+    try:
+        time.sleep(0.2)
+        r = s.run("gpu-to-vm")
+        check(r.returncode == 0 and s.driver() == "vfio-pci", f"to-vm: {r.stdout}{r.stderr}")
+        check(any(c.startswith("release-x11-frames") for c in s.state["calls"]), "Xwayland wasn't nudged")
+    finally:
+        s.close()
+
+
 SCENARIOS = [scenario_happy, scenario_holder_refuses, scenario_kill_holders, scenario_stuck_ref_rolls_back,
              scenario_vm_running_refuses, scenario_no_d3cold_uses_reset, scenario_bad_init_recovers,
              scenario_dead_gpu_reports, scenario_hook, scenario_restart_during_return,
              scenario_rollback_keeps_holder_detection, scenario_compositor_buffer,
              scenario_kill_then_compositor_buffer,
-             scenario_hook_windows_disk]
+             scenario_hook_windows_disk, scenario_xwayland_frame_is_released]
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--stub":

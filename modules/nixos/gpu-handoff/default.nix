@@ -38,7 +38,18 @@
       text = common + builtins.readFile (./scripts + "/${name}.sh");
     };
 
-  gpu-holders = mkScript "gpu-holders" [];
+  # Gets an idle Xwayland to drop the last frames of closed windows (x11-nudge.c).
+  x11-nudge = pkgs.runCommandCC "x11-nudge" {buildInputs = [pkgs.libx11];} ''
+    mkdir -p $out/bin
+    $CC -O2 -Wall -Werror ${./scripts/x11-nudge.c} -lX11 -o $out/bin/x11-nudge
+  '';
+  release-x11-frames = pkgs.writeShellApplication {
+    name = "release-x11-frames";
+    runtimeInputs = [x11-nudge pkgs.coreutils pkgs.gnugrep pkgs.procps pkgs.util-linux];
+    text = builtins.readFile ./scripts/release-x11-frames.sh;
+  };
+
+  gpu-holders = mkScript "gpu-holders" [release-x11-frames];
   gpu-to-host = mkScript "gpu-to-host" [];
   gpu-to-vm = mkScript "gpu-to-vm" [gpu-holders];
   gpu-status = mkScript "gpu-status" [gpu-holders config.virtualisation.libvirtd.package];
