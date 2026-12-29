@@ -4,9 +4,8 @@ Linux keeps every screen on the Intel iGPU. The RTX 4070 serves Linux apps that
 ask for it (`nv <app>`) until the Windows VM starts; then it goes to the VM, and
 comes back when Windows shuts down.
 
-**Status: untested on the real laptop.** It evaluates and builds, the switch
-scripts pass a simulated-kernel test suite, and the guest ACPI table was
-checked in QEMU. Work through [the test plan](#test-plan) before relying on it.
+**Status:** steps 1-4 of [the test plan](#test-plan) passed on the laptop (Dec 10):
+20+ clean round trips. Nothing with Windows in the VM has been tried yet.
 
 ## Turn it on
 
@@ -42,6 +41,7 @@ What enabling it changes:
 | `nv <app>` (or `nvidia-offload <app>`) | Run one Linux program on the 4070 (PRIME offload). Everything else uses Intel, Steam and games included unless started with `nv` |
 | `gpu-status` | Driver, power state, holders, VM state |
 | `gpu-holders` | What holds the 4070 |
+| `sudo gpu-vbios-dump` | Save the 4070's vBIOS for the VM, from Linux (once; see `vm/README.md`) |
 | `sudo gpu-to-vm [--kill]`, `sudo gpu-to-host` | Manual switching (`--kill` closes holders) |
 
 Status-bar widgets that poll the GPU (nvidia-smi/NVML) hold it too. Make them
@@ -88,6 +88,9 @@ Tests that run anywhere:
 
 - `python3 tests/simulate.py`: the switch scripts against a simulated kernel
   (holders, refusing modules, GPU that won't come back, hooks).
+- `sudo tests/windows-disk.sh`: the installed-Windows disk on a made-up SSD: `/boot` and the
+  real partition table survive anything the VM writes.
+- `tests/vbios-dump.sh`: `gpu-vbios-dump` against a made-up ACPI table and memory.
 - `tests/acpi-rom/run.sh [vbios.rom]`: boots a tiny QEMU guest with the VM's PCIe
   layout and checks that the SSDT's `_ROM` returns the vBIOS byte for byte.
 
@@ -99,6 +102,6 @@ after the VM (no live switching at all), the VM works, and Linux runs on Intel o
 ## Files
 
 - `default.nix`: the module
-- `scripts/`: `gpu-to-vm`, `gpu-to-host`, `gpu-holders`, `gpu-status`, `nv`, the libvirt hook (`common.sh` is shared)
+- `scripts/`: `gpu-to-vm`, `gpu-to-host`, `gpu-holders`, `gpu-status`, `gpu-vbios-dump`, `windows-disk`, `nv`, the libvirt hook (`common.sh` is shared)
 - `vm/win11.xml`, `vm/ssdt-xps9530-nvidia.asl`, `vm/README.md`: the Windows VM
 - `tests/`: `simulate.py`, `acpi-rom/`, `probe.sh`
