@@ -134,8 +134,8 @@ handles that. Dell services (SupportAssist, Optimizer) may complain; disable the
   still has a frame the 4070 drew (a shared dma-buf, which no device file shows; `sudo cat
   /sys/kernel/debug/dma_buf/bufinfo` lists it with exporter `drm`). For X11 apps that is Xwayland:
   when idle it keeps the last frames of a closed app. `gpu-holders` and `gpu-to-vm` now make it
-  let go by themselves (`release-x11-frames`, reasons in `scripts/x11-nudge.c`). Wayland apps
-  (eglgears, vkcube) left nothing behind. If the message still shows up, log out and back in.
+  let go by themselves (`release-x11-frames`, reasons in `scripts/x11-nudge.c`). A Wayland app
+  (vkcube) left nothing behind. If the message still shows up, log out and back in.
   (`pkill Xwayland` does nothing: Hyprland starts it with SIGTERM blocked.)
 - **Code 43:** check the subsystem ID override, that the vBIOS file is right, and that
   Windows sees a battery (Settings shows "100%, plugged in"). The ACPI table's GPU
