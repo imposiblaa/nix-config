@@ -6,6 +6,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
 import qs
+import qs.Services
 
 import "Icons"
 
@@ -32,14 +33,78 @@ Scope {
       screen:modelData
 
       WlrLayershell.layer: WlrLayer.Top
+      WlrLayershell.namespace: "island"
+      // the island needs the keyboard while it's open (launcher, escape); clicking anywhere else closes it
+      WlrLayershell.keyboardFocus: widgetContainer.expanded ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
       color: "transparent"
 
-      exclusiveZone: 40
-      implicitHeight: 400
+      // Overlay twin: shows osd, notifications and track peeks above fullscreen windows. Only mapped while it has something to show.
+      PanelWindow {
+        id: overlayRoot
+        screen: panelRoot.screen
+        anchors {
+          top: true
+          left: true
+          right: true
+        }
+        margins.top: 12
+        exclusionMode: ExclusionMode.Ignore // sit at the very top, not below the main bar's reserved space
+        implicitHeight: 560
+        color: "transparent"
+        visible: overlayIsland.opacity > 0.001
 
-      mask: Region {
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "island-overlay"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+        mask: Region {
+          item: overlayIsland
+        }
+
+        Island {
+          id: overlayIsland
+          overlay: true
+          screen: panelRoot.screen
+          anchors.top: parent.top
+          anchors.horizontalCenter: parent.horizontalCenter
+        }
+      }
+
+      exclusiveZone: 40
+
+      // Click-away to close. While a face is open this (screen-tall) window takes input everywhere, and a
+      // click that lands outside the island hits `clickAway` (below everything else) and closes it. It has to be this window:
+      // while it holds exclusive keyboard focus (needed for typing in the launcher), Hyprland sends the pointer only to it, so
+      // a separate catcher window never saw the click. Collapsed, only the island and the bar's icons take input, so the
+      // rest of the screen stays clickable. The exclusive zone stays 40 either way, so windows don't move.
+      readonly property bool open: widgetContainer.expanded
+      // Always full height, never resized: resizing the surface on open made Hyprland briefly stretch the old frame,
+      // so the whole bar jiggled. Only the input region changes when the island opens.
+      implicitHeight: Math.max(560, panelRoot.screen.height - 12)
+      mask: open ? fullMask : islandMask
+
+      property Region islandMask: Region {
         item: widgetContainer
+        Region { item: wifiContainer }
+      }
+      property Region fullMask: Region { item: clickAway }
+
+      onOpenChanged: Qt.callLater(() => IslandState.log((open ? "opened" : "closed") + " on " + panelRoot.screen.name + ", window "
+        + panelRoot.width + "x" + panelRoot.implicitHeight + ", input " + (open ? "whole window" : "island + icons")))
+
+      MouseArea {
+        id: clickAway
+        anchors.fill: parent
+        enabled: panelRoot.open
+        acceptedButtons: Qt.AllButtons
+        onPressed: mouse => {
+          // the island's own background (between its buttons) isn't "outside"
+          const p = mapToItem(widgetContainer, mouse.x, mouse.y);
+          if (p.x >= 0 && p.y >= 0 && p.x <= widgetContainer.width && p.y <= widgetContainer.height) return;
+          IslandState.log("click outside at " + Math.round(mouse.x) + "," + Math.round(mouse.y));
+          IslandState.close("click outside");
+        }
       }
 
       Item {
@@ -62,8 +127,8 @@ Scope {
         Item {
           id: wsContainer
 
-          property bool isMonFocused: Hyprland.monitorFor(panelRoot.screen).id === Hyprland.focusedMonitor.id
-          property real ws: isMonFocused ? Hyprland.focusedWorkspace.id : this.ws
+          property bool isMonFocused: Hyprland.monitorFor(panelRoot.screen)?.id === Hyprland.focusedMonitor?.id
+          property real ws: Hyprland.monitorFor(panelRoot.screen)?.activeWorkspace?.id ?? 1
           property real localWs: ((ws - 1) % 6) + 1
 
           anchors.left: parent.left
@@ -93,61 +158,36 @@ Scope {
 
 
         // Dynamic island ----------------------------------------------------------------------------------------------------------
-        Rectangle {
+        Island {
           id: widgetContainer
+          screen: panelRoot.screen
           anchors.top: parent.top
           anchors.horizontalCenter: parent.horizontalCenter
+        }
 
-          implicitHeight: clockContainer.implicitHeight
-          implicitWidth: clock.implicitWidth + (this.height)
-          radius: this.height / 2
-          color: Qt.alpha(Theme.bg0, 0.9);
 
-          state: "clock" // Hyprland.monitorFor(panelRoot.screen).id === 1 ? "clock" : "menu"
+        // Wi-Fi -----------------------------------------------------------------------------------------------------------
+        Item {
+          id: wifiContainer
+          anchors.right: batContainer.left
+          anchors.rightMargin: 14
+          anchors.verticalCenter: parent.verticalCenter
 
-          states: [
+          implicitWidth: wifiIcon.implicitWidth
+          implicitHeight: wifiIcon.implicitHeight
+          visible: Wifi.available
 
-            State {
-              name: "clock"
-              PropertyChanges {
-                clockContainer.visible: true
-                widgetContainer.implicitHeight: clockContainer.implicitHeight
-                widgetContainer.implicitWidth: clockContainer.implicitWidth + widgetContainer.height
-              }
-            },
-
-            State {
-              name: "menu"
-              PropertyChanges {
-                menuContainer.visible: true
-                widgetContainer.implicitHeight: menuContainer.implicitHeight
-                widgetContainer.implicitWidth: menuContainer.implicitWidth
-                widgetContainer.radius: 20
-              }
-            }
-          ]
-          Item {
-            id: clockContainer
-            anchors.centerIn: parent
-            implicitHeight: 40
-            implicitWidth: clock.implicitWidth
-            visible: false
-            Clock {
-              anchors.fill: parent
-              id: clock
-            }
+          WifiIcon {
+            id: wifiIcon
+            anchors.fill: parent
+            level: Wifi.strength
+            off: !Wifi.enabled || !Wifi.connected
           }
 
-          Item {
-            id: menuContainer
-            anchors.top: parent.top
-            anchors.horizontalCenter: parent.horizontalCenter
-            implicitHeight: menu.implicitHeight
-            implicitWidth: menu.implicitWidth
-            visible: false
-            Menu {
-              id: menu
-            }
+          MouseArea {
+            anchors.fill: parent
+            anchors.margins: -6
+            onClicked: IslandState.toggle("wifi", panelRoot.screen.name)
           }
         }
 
