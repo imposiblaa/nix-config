@@ -1,0 +1,8 @@
+    <!-- Your installed Windows. windows-disk (run by the hook) assembles this
+         from Windows' own partitions only; Linux's /boot on the same SSD isn't in it.
+         SATA because Windows has that driver built in; virtio needs one installed. -->
+    <disk type='block' device='disk'>
+      <driver name='qemu' type='raw' cache='none' io='native' discard='unmap'/>
+      <source dev='/dev/mapper/win11-disk'/>
+      <target dev='sda' bus='sata'/>
+    </disk>

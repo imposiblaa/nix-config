@@ -23,6 +23,7 @@
 
     #../modules/nixos/awesomewm.nix
     ../modules/nixos/nvidia.nix
+    ../modules/nixos/gpu-handoff
     ../modules/nixos/stylix.nix
     ../modules/nixos/hyprland.nix
 
@@ -93,6 +94,10 @@
   };
 
   boot.kernelPackages = pkgs.linuxPackages_latest;
+
+  # Hand the RTX 4070 between Linux and a Windows VM without rebooting.
+  # See modules/nixos/gpu-handoff/README.md before turning this on.
+  chip.gpuHandoff.enable = false;
 
   networking.hostName = "Chip"; # Define your hostname.
   networking.networkmanager.enable = true; # Easiest to use and most distros use this by default.
